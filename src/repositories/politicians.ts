@@ -11,7 +11,7 @@ async function politicians() {
 function nameFilter(query: string): Filter<PoliticianDoc> {
   const q = normalizeName(query);
   if (!q) return {};
-  // Casa por início de qualquer palavra do nome (ex.: "had" encontra "Fernando Haddad").
+  // Casa por início de qualquer palavra do nome (ex.: "alck" encontra "Geraldo Alckmin").
   return { normalizedName: new RegExp(`(^|\\s)${escapeRegex(q)}`) };
 }
 

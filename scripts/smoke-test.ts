@@ -30,15 +30,15 @@ async function run() {
   assert(found && await verifyPassword("senha12345", found.passwordHash), "verifica senha");
   assert(found && !(await verifyPassword("errada", found.passwordHash)), "rejeita senha errada");
 
-  const had = (await searchPoliticians("had"))[0];
-  assert(had?.name === "Fernando Haddad", "busca por prefixo de palavra ('had')");
+  const had = (await searchPoliticians("alck"))[0];
+  assert(had?.name === "Geraldo Alckmin", "busca por prefixo de palavra ('alck')");
   assert((await searchPoliticians("sonia"))[0]?.name === "Sônia Guajajara", "busca ignora acento");
 
   const t1 = await getOrCreateTeam(u1!._id);
   const t1b = await getOrCreateTeam(u1!._id);
   assert(t1.shareId === t1b.shareId, "getOrCreateTeam é idempotente");
 
-  assert((await setPick(u1!._id, "fazenda", had._id)).ok, "escala Haddad na Fazenda");
+  assert((await setPick(u1!._id, "fazenda", had._id)).ok, "escala Alckmin na Fazenda");
   const dup = await setPick(u1!._id, "casa-civil", had._id);
   assert(!dup.ok, "mesma pessoa em dois ministérios é bloqueada");
   assert((await setPick(u1!._id, "fazenda", had._id)).ok, "re-escalar no mesmo ministério é permitido");
@@ -56,11 +56,11 @@ async function run() {
 
   const pub = await getTeamByShareId(t1.shareId);
   const resolved = pub ? await resolvePicks(pub) : {};
-  assert(resolved.fazenda?.name === "Fernando Haddad" && resolved.saude?._id.equals(s1._id), "página pública resolve escolhas");
+  assert(resolved.fazenda?.name === "Geraldo Alckmin" && resolved.saude?._id.equals(s1._id), "página pública resolve escolhas");
 
   const r = await getRanking(3);
   const faz = r.byMinistry.find((m) => m.ministrySlug === "fazenda");
-  assert(faz && faz.top[0].politician.name === "Fernando Haddad" && faz.top[0].count >= 2, "ranking agrega Fazenda");
+  assert(faz && faz.top[0].politician.name === "Geraldo Alckmin" && faz.top[0].count >= 2, "ranking agrega Fazenda");
   console.log("times:", r.teamCount);
 
   // partidos: só a lista do TSE, gravando a sigla oficial
@@ -80,7 +80,7 @@ async function run() {
   const up = await updatePolitician(adm._id, { name: `Admin Editado ${tag}`, photoUrl: "https://example.com/a.png" });
   const edited = await getPoliticianById(adm._id.toHexString());
   assert(up.ok && edited?.name === `Admin Editado ${tag}` && edited.photoUrl && !edited.party, "admin edita nome/foto e limpa partido");
-  const clash = await updatePolitician(adm._id, { name: "fernando haddad" });
+  const clash = await updatePolitician(adm._id, { name: "geraldo alckmin" });
   assert(!clash.ok, "edição com nome já existente é rejeitada");
   assert((await countUsage([s1._id])).get(s1._id.toHexString()) === 1, "conta em quantos times a pessoa está");
   const del = await deletePolitician(s1._id);

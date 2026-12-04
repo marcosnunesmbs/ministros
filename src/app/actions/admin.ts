@@ -2,7 +2,12 @@
 
 import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
-import { getAdminSession } from "@/lib/admin";
+import { getAdminSession, isAdminEmail } from "@/lib/admin";
+import type { UserDoc } from "@/lib/types";
+import { sendPasswordResetEmail } from "@/lib/email";
+import { getAppUrl } from "@/lib/url";
+import { RESET_TOKEN_TTL_MINUTES, createPasswordResetToken } from "@/repositories/passwordResets";
+import { deleteUserCascade, getUserById, revokeUserSessions, setUserBlocked } from "@/repositories/users";
 import { objectIdSchema, politicianInputSchema } from "@/lib/validation";
 import {
   createOrGetPolitician,
@@ -24,7 +29,7 @@ function readForm(formData: FormData) {
 }
 
 function revalidateAll() {
-  revalidatePath("/admin");
+  revalidatePath("/admin", "layout");
   revalidatePath("/ranking");
 }
 
@@ -69,4 +74,59 @@ export async function adminDeletePoliticianAction(id: string): Promise<AdminActi
     ok: true,
     message: res.teamsAffected ? `Removido também de ${res.teamsAffected} time(s).` : undefined,
   };
+}
+
+// ---------- Usuários ----------
+
+type Target = { ok: true; user: UserDoc } | { ok: false; result: AdminActionResult };
+const fail = (error: string): Target => ({ ok: false, result: { ok: false, error } });
+
+/** Confere admin, ID e alvo. Admins (ADMIN_EMAILS) e a própria conta não podem ser alterados por aqui. */
+async function loadTargetUser(id: string): Promise<Target> {
+  const admin = await getAdminSession();
+  if (!admin) return { ok: false, result: NOT_ADMIN };
+  if (!objectIdSchema.safeParse(id).success) return fail("ID inválido.");
+  const user = await getUserById(new ObjectId(id));
+  if (!user) return fail("Usuário não encontrado.");
+  if (user._id.toHexString() === admin.userId) return fail("Você não pode fazer isso com a sua própria conta.");
+  if (isAdminEmail(user.email)) return fail("Contas de administrador não podem ser alteradas aqui.");
+  return { ok: true, user };
+}
+
+export async function adminSetUserBlockedAction(id: string, blocked: boolean): Promise<AdminActionResult> {
+  const t = await loadTargetUser(id);
+  if (!t.ok) return t.result;
+  await setUserBlocked(t.user._id, blocked);
+  revalidateAll();
+  return { ok: true, message: blocked ? "Conta bloqueada e sessões encerradas." : "Conta desbloqueada." };
+}
+
+export async function adminRevokeSessionsAction(id: string): Promise<AdminActionResult> {
+  const t = await loadTargetUser(id);
+  if (!t.ok) return t.result;
+  await revokeUserSessions(t.user._id);
+  return { ok: true, message: "Sessões encerradas. A pessoa precisa entrar de novo." };
+}
+
+export async function adminSendPasswordResetAction(id: string): Promise<AdminActionResult> {
+  const t = await loadTargetUser(id);
+  if (!t.ok) return t.result;
+  if (t.user.blockedAt) return { ok: false, error: "Desbloqueie a conta antes de enviar o link." };
+  const { id: resetId, token } = await createPasswordResetToken(t.user._id);
+  const sent = await sendPasswordResetEmail({
+    to: t.user.email,
+    name: t.user.name,
+    link: `${await getAppUrl()}/redefinir-senha?token=${encodeURIComponent(token)}`,
+    expiresInMinutes: RESET_TOKEN_TTL_MINUTES,
+    resetId: resetId.toHexString(),
+  });
+  return sent ? { ok: true, message: `Link de nova senha enviado para ${t.user.email}.` } : { ok: false, error: "Não foi possível enviar o e-mail." };
+}
+
+export async function adminDeleteUserAction(id: string): Promise<AdminActionResult> {
+  const t = await loadTargetUser(id);
+  if (!t.ok) return t.result;
+  await deleteUserCascade(t.user._id);
+  revalidateAll();
+  return { ok: true, message: "Conta e time excluídos." };
 }

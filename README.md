@@ -45,10 +45,16 @@ npm run dev                          # http://localhost:3000
 
 ## Painel admin (`/admin`)
 
-Disponível para os e-mails listados em `ADMIN_EMAILS`; para os demais, a rota responde 404. O admin pode:
-- cadastrar figuras políticas (nome obrigatório; partido, UF e URL da foto opcionais), com prévia da foto;
-- buscar e filtrar por origem (catálogo inicial, admin, sugeridas por usuários);
-- editar qualquer registro, inclusive os sugeridos, e excluir (a pessoa também sai dos times em que estava).
+Disponível para os e-mails listados em `ADMIN_EMAILS`; para os demais, todas as rotas do admin respondem 404. Tem três abas:
+
+- **Painel** (`/admin`): usuários (total, novos em 7 dias, ativos em 7 dias), times iniciados e completos, média de ministérios por time, cadastros por dia (30 dias, fuso de Brasília), progresso dos times por faixa, figuras mais escaladas, ministérios mais e menos preenchidos, catálogo por origem e cadastros recentes.
+- **Usuários** (`/admin/usuarios`): busca por e-mail ou nome, filtros (ativos, sem time, bloqueados), tamanho do time com link para a página pública e, para cada conta:
+  - **Enviar link de senha**: manda o e-mail de redefinição (sem Resend em dev, o link sai no terminal);
+  - **Encerrar sessões**: desconecta a pessoa de todos os aparelhos;
+  - **Bloquear / Desbloquear**: bloqueada, a conta perde a sessão na hora, não entra nem pede nova senha;
+  - **Excluir**: apaga a conta, o time e os links de senha (nomes sugeridos continuam no catálogo).
+  Contas de admin e a sua própria não podem ser alteradas por aqui.
+- **Figuras políticas** (`/admin/figuras`): cadastrar (nome obrigatório; partido, UF e URL da foto opcionais, com prévia), buscar, filtrar por origem, editar e excluir (a pessoa também sai dos times em que estava).
 
 ## Lula técnico (animação)
 

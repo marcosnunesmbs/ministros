@@ -6,7 +6,7 @@ import { createSession, destroySession, hashPassword, verifyPassword } from "@/l
 import { rateLimit } from "@/lib/rateLimit";
 import { TURNSTILE_FIELD, verifyTurnstile } from "@/lib/turnstile";
 import { loginSchema, signupSchema } from "@/lib/validation";
-import { createUser, findUserByEmail } from "@/repositories/users";
+import { createUser, findUserByEmail, touchLastLogin } from "@/repositories/users";
 
 export interface AuthFormState {
   error?: string;
@@ -57,6 +57,7 @@ export async function signupAction(_prev: AuthFormState, formData: FormData): Pr
     return { fieldErrors: { email: "Este e-mail já está cadastrado." }, email: raw.email };
   }
 
+  await touchLastLogin(user._id);
   await createSession({ userId: user._id.toHexString(), email: user.email });
   redirect("/montar");
 }
@@ -86,7 +87,12 @@ export async function loginAction(_prev: AuthFormState, formData: FormData): Pro
   if (!user || !valid) {
     return { error: "E-mail ou senha inválidos.", email: raw.email };
   }
+  // Só revela o bloqueio para quem acertou a senha.
+  if (user.blockedAt) {
+    return { error: "Esta conta está bloqueada. Fale com a administração do site.", email: raw.email };
+  }
 
+  await touchLastLogin(user._id);
   await createSession({ userId: user._id.toHexString(), email: user.email });
   redirect(safeNext(formData.get("next")));
 }

@@ -38,6 +38,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
     db.collection("politicians").createIndex({ normalizedName: 1 }, { unique: true }),
     db.collection("teams").createIndex({ userId: 1 }, { unique: true }),
     db.collection("teams").createIndex({ shareId: 1 }, { unique: true }),
+    db.collection("users").createIndex({ createdAt: -1 }),
     db.collection("password_resets").createIndex({ tokenHash: 1 }, { unique: true }),
     // TTL: o Mongo apaga tokens expirados sozinho.
     db.collection("password_resets").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),

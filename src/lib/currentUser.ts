@@ -12,7 +12,8 @@ export interface CurrentUser {
 /**
  * Usuário logado, conferido no banco:
  * - um JWT válido de uma conta excluída não dá acesso;
- * - sessões emitidas antes da última troca de senha deixam de valer.
+ * - sessões emitidas antes da última troca de senha (ou de "encerrar sessões") deixam de valer;
+ * - conta bloqueada pelo admin perde o acesso na hora.
  * `stale: true` indica cookie que deve ser limpo via /sair.
  */
 export async function getCurrentUser(): Promise<{ user: CurrentUser | null; stale: boolean }> {
@@ -21,8 +22,8 @@ export async function getCurrentUser(): Promise<{ user: CurrentUser | null; stal
   if (!ObjectId.isValid(session.userId)) return { user: null, stale: true };
   const doc = await getUserById(new ObjectId(session.userId));
   if (!doc) return { user: null, stale: true };
-  if (doc.passwordChangedAt && (session.issuedAt ?? 0) < Math.floor(doc.passwordChangedAt.getTime() / 1000)) {
-    return { user: null, stale: true };
-  }
+  if (doc.blockedAt) return { user: null, stale: true };
+  const cutoff = Math.max(doc.passwordChangedAt?.getTime() ?? 0, doc.sessionsRevokedAt?.getTime() ?? 0);
+  if (cutoff && (session.issuedAt ?? 0) < Math.floor(cutoff / 1000)) return { user: null, stale: true };
   return { user: { id: doc._id, email: doc.email, name: doc.name }, stale: false };
 }

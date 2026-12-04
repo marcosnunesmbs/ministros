@@ -8,7 +8,7 @@ import { countUsage, listPoliticiansForAdmin } from "@/repositories/politicians"
 import { CreatePoliticianForm } from "@/components/admin/CreatePoliticianForm";
 import { PoliticianRow } from "@/components/admin/PoliticianRow";
 
-export const metadata: Metadata = pageMetadata({ title: "Admin · Figuras políticas", description: "Painel de administração do catálogo de figuras políticas.", path: "/admin", noindex: true });
+export const metadata: Metadata = pageMetadata({ title: "Admin · Figuras políticas", description: "Painel de administração do catálogo de figuras políticas.", path: "/admin/figuras", noindex: true });
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 50;
@@ -21,7 +21,7 @@ const SOURCES: { value: "" | PoliticianSource; label: string }[] = [
 
 type SearchParams = Promise<{ q?: string; origem?: string; pagina?: string }>;
 
-export default async function AdminPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function AdminPoliticiansPage({ searchParams }: { searchParams: SearchParams }) {
   // Para quem não é admin, a página simplesmente não existe.
   if (!(await getAdminSession())) notFound();
 
@@ -40,13 +40,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Search
     if (source) params.set("origem", source);
     if (n > 1) params.set("pagina", String(n));
     const s = params.toString();
-    return `/admin${s ? `?${s}` : ""}`;
+    return `/admin/figuras${s ? `?${s}` : ""}`;
   };
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10">
-      <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">Admin</p>
-      <h1 className="mt-1 text-3xl font-bold tracking-tight">Figuras políticas</h1>
+    <div className="max-w-4xl">
+      <h1 className="text-2xl font-bold tracking-tight">Figuras políticas</h1>
       <p className="mt-1 text-stone-600">
         Os nomes cadastrados aqui aparecem como opção para todos os usuários. Quem não encontrar um nome pode
         sugerir um novo, que aparece abaixo com a marca “sugerido”.
@@ -56,7 +55,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Search
         <CreatePoliticianForm />
       </div>
 
-      <form className="mt-8 flex flex-wrap gap-2" action="/admin">
+      <form className="mt-8 flex flex-wrap gap-2" action="/admin/figuras">
         <input
           name="q"
           defaultValue={q}

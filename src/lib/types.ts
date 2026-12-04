@@ -8,6 +8,11 @@ export interface UserDoc {
   name?: string;
   /** Sessões emitidas antes disso deixam de valer (troca/redefinição de senha). */
   passwordChangedAt?: Date;
+  /** Sessões emitidas antes disso deixam de valer ("encerrar sessões" no admin). */
+  sessionsRevokedAt?: Date;
+  /** Conta bloqueada pelo admin: não entra nem mantém sessão. */
+  blockedAt?: Date;
+  lastLoginAt?: Date;
   createdAt: Date;
   updatedAt?: Date;
 }

@@ -21,7 +21,7 @@ import {
   consumePasswordResetToken,
   createPasswordResetToken,
 } from "@/repositories/passwordResets";
-import { findUserByEmail, getUserById, updateUserName, updateUserPassword } from "@/repositories/users";
+import { findUserByEmail, getUserById, touchLastLogin, updateUserName, updateUserPassword } from "@/repositories/users";
 
 export interface FormState {
   ok?: boolean;
@@ -73,7 +73,7 @@ export async function forgotPasswordAction(_prev: FormState, formData: FormData)
     after(async () => {
       try {
         const user = await findUserByEmail(email);
-        if (!user) return;
+        if (!user || user.blockedAt) return;
         const { id, token } = await createPasswordResetToken(user._id);
         await sendPasswordResetEmail({
           to: user.email,
@@ -112,8 +112,10 @@ export async function resetPasswordAction(_prev: FormState, formData: FormData):
   const userId = await consumePasswordResetToken(parsed.data.token);
   const user = userId ? await getUserById(userId) : null;
   if (!user) return { error: "Link inválido ou expirado. Peça um novo." };
+  if (user.blockedAt) return { error: "Esta conta está bloqueada. Fale com a administração do site." };
 
   await updateUserPassword(user._id, await hashPassword(parsed.data.password));
+  await touchLastLogin(user._id);
   await createSession({ userId: user._id.toHexString(), email: user.email });
   redirect("/conta?senha=redefinida");
 }

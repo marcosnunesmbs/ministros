@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { MINISTRIES, MINISTRY_AREAS, MINISTRY_BY_SLUG } from "@/data/ministries";
 import type { PoliticianDTO } from "@/lib/types";
 import { MinistryCard } from "./MinistryCard";
 import { ShareButton } from "./ShareButton";
+import { lulaReact, reactions } from "./lula/events";
 
 interface Props {
   initialPicks: Record<string, PoliticianDTO>;
@@ -16,6 +17,17 @@ export function TeamBuilder({ initialPicks, sharePath }: Props) {
 
   const filled = MINISTRIES.filter((m) => picks[m.slug]).length;
   const pct = Math.round((filled / MINISTRIES.length) * 100);
+
+  // Comemora quando o time fica completo (não ao abrir a página já completo).
+  const prevFilled = useRef(filled);
+  useEffect(() => {
+    if (filled === MINISTRIES.length && prevFilled.current < filled) {
+      const t = setTimeout(() => lulaReact(reactions.complete()), 400);
+      prevFilled.current = filled;
+      return () => clearTimeout(t);
+    }
+    prevFilled.current = filled;
+  }, [filled]);
 
   // politicianId -> slug do ministério onde está escalado
   const usedBy = useMemo(() => {

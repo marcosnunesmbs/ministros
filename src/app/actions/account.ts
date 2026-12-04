@@ -62,7 +62,13 @@ export async function forgotPasswordAction(_prev: FormState, formData: FormData)
   const email = parsed.data.email;
   // Limite por e-mail é silencioso: evita usar o formulário para lotar a caixa de alguém.
   if (rateLimit(`forgot:email:${email}`, 3, 60 * 60 * 1000)) {
-    const appUrl = await getAppUrl();
+    let appUrl: string;
+    try {
+      appUrl = await getAppUrl();
+    } catch (err) {
+      console.error("[forgot-password]", err);
+      return { ok: true, message: FORGOT_MESSAGE };
+    }
     // Envia depois da resposta: o tempo de resposta não denuncia se a conta existe.
     after(async () => {
       try {

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { pageMetadata } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { MINISTRIES, MINISTRY_AREAS } from "@/data/ministries";
 import { getTeamByShareId, resolvePicks } from "@/repositories/teams";
@@ -17,16 +18,23 @@ async function load(shareId: string) {
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const data = await load((await params).shareId);
-  if (!data) return { title: "Time não encontrado" };
+  const { shareId } = await params;
+  const data = await load(shareId);
+  if (!data) return { title: "Time não encontrado", robots: { index: false, follow: false } };
   const filled = Object.keys(data.picks).length;
   const highlight = ["fazenda", "casa-civil", "saude", "educacao"]
     .map((s) => data.picks[s]?.name)
     .filter(Boolean)
     .join(", ");
   return {
-    title: "Time ministerial",
-    description: `${filled} de ${MINISTRIES.length} ministérios escalados${highlight ? ` — com ${highlight}` : ""}.`,
+    ...pageMetadata({
+      title: "Meu time de ministros",
+      description: `${filled} de ${MINISTRIES.length} ministérios escalados${highlight ? `, com ${highlight}` : ""}. Monte o seu também!`,
+      path: `/time/${shareId}`,
+      ownImage: true,
+    }),
+    // Times são pessoais: compartilháveis, mas fora dos buscadores.
+    robots: { index: false, follow: true },
   };
 }
 

@@ -60,6 +60,14 @@ export function AuthForm({ mode, action, next, turnstileSiteKey }: Props) {
           )}
         </label>
 
+        {!isSignup && (
+          <p className="-mt-2 text-right text-sm">
+            <Link href="/esqueci-senha" className="text-emerald-700 hover:underline">
+              Esqueci minha senha
+            </Link>
+          </p>
+        )}
+
         {isSignup && (
           <label className="block text-sm font-medium">
             Confirmar senha

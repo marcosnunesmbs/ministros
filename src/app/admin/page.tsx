@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminSession } from "@/lib/admin";
@@ -7,7 +8,7 @@ import { countUsage, listPoliticiansForAdmin } from "@/repositories/politicians"
 import { CreatePoliticianForm } from "@/components/admin/CreatePoliticianForm";
 import { PoliticianRow } from "@/components/admin/PoliticianRow";
 
-export const metadata: Metadata = { title: "Admin · Figuras políticas" };
+export const metadata: Metadata = pageMetadata({ title: "Admin · Figuras políticas", description: "Painel de administração do catálogo de figuras políticas.", path: "/admin", noindex: true });
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 50;

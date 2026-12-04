@@ -22,6 +22,10 @@ npm run dev                          # http://localhost:3000
 | `MONGODB_DB`  | Nome do banco (padrão `timeministros`) |
 | `AUTH_SECRET` | Segredo de 32+ caracteres para assinar a sessão |
 | `ADMIN_EMAILS` | E-mails (separados por vírgula) com acesso ao painel `/admin`. A pessoa precisa criar a conta normalmente com esse e-mail |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Captcha da Cloudflare no login, cadastro e "esqueci minha senha". Sem chaves: desligado em dev, bloqueia em produção |
+| `APP_URL` | Endereço público do app: link do e-mail de redefinição de senha e URLs absolutas de SEO (canonical, Open Graph, sitemap). **Obrigatório em produção**; em dev, se vazio, usa o endereço acessado |
+| `RESEND_API_KEY` | Chave do [Resend](https://resend.com/api-keys) para enviar o e-mail de redefinição. Sem ela, em dev o link aparece no terminal |
+| `EMAIL_FROM` | Remetente (padrão `Time de Ministros <onboarding@resend.dev>`, que só entrega para o dono da conta Resend; em produção use um domínio verificado) |
 
 ## Scripts
 
@@ -37,7 +41,7 @@ npm run dev                          # http://localhost:3000
 - `src/data/politicians.seed.json`: catálogo inicial; partidos e UFs podem mudar, revise de tempos em tempos
 - `src/repositories/`: todo acesso ao MongoDB (users, politicians, teams + agregação do ranking)
 - `src/app/actions/`: server actions (auth, escalação, sugestão de nomes)
-- `src/middleware.ts`: protege `/montar`
+- `src/middleware.ts`: protege `/montar`, `/conta` e `/admin`
 
 ## Painel admin (`/admin`)
 
@@ -45,6 +49,41 @@ Disponível para os e-mails listados em `ADMIN_EMAILS`; para os demais, a rota r
 - cadastrar figuras políticas (nome obrigatório; partido, UF e URL da foto opcionais), com prévia da foto;
 - buscar e filtrar por origem (catálogo inicial, admin, sugeridas por usuários);
 - editar qualquer registro, inclusive os sugeridos, e excluir (a pessoa também sai dos times em que estava).
+
+## Lula técnico (animação)
+
+Boneco 2D em Three.js (`src/components/lula/`), adaptado do protótipo "Lula Técnico de Futebol 2D", sempre com o agasalho vermelho e fundo transparente.
+
+- **Home:** ocupa 1/4 da linha do título e faz uma ação aleatória a cada 7–12 s.
+- **Montar time e ranking:** sempre na parte de baixo da tela, de pé sobre o campo (no desktop, na coluna lateral; no celular, no canto inferior esquerdo), com fundo transparente.
+- **Ações:** fazer o L (com confete), dar tchau e orientar o time (prancheta e apito). Clicar nele dispara uma ação com balão de fala.
+- **Reações na montagem:** escalar alguém, sugerir um nome novo, limpar uma posição e completar o time disparam reações (`lulaReact` em `events.ts`).
+- O Three.js é carregado sob demanda, a animação pausa fora da tela ou com a aba oculta, e respeita "reduzir movimento" do sistema.
+
+## Conta e senha
+
+- **Esqueci minha senha** (`/esqueci-senha`, link na tela de login): envia pelo Resend um link de uso único, válido por 60 minutos. A resposta é sempre a mesma, exista ou não a conta, e o envio acontece depois da resposta, para não revelar quais e-mails estão cadastrados. No banco fica só o hash do token (coleção `password_resets`, com TTL).
+- **Minha conta** (`/conta`, link com o nome no topo): preencher ou mudar o nome e trocar a senha (pede a senha atual).
+- Trocar ou redefinir a senha encerra a sessão nos outros aparelhos.
+
+## Logo e SEO
+
+O logo (monograma "TM" com estrela) fica em `src/lib/brand.ts`, junto com as cores, o nome e a descrição do site. Ícones e imagens são gerados a partir dele pelo próprio Next:
+
+| Arquivo | Gera |
+|---|---|
+| `src/app/icon.tsx` | `/icon/32`, `/icon/192`, `/icon/512` (favicon PNG e ícones do app) |
+| `src/app/apple-icon.tsx` | ícone da tela inicial do iPhone (180×180) |
+| `src/app/favicon.ico/route.ts` | `/favicon.ico` (16, 32 e 48 px) |
+| `src/app/icons/[name]/route.tsx` | ícones "maskable" do Android (192 e 512) |
+| `src/app/logo.svg/route.ts` | `/logo.svg` |
+| `src/app/manifest.ts` | `/manifest.webmanifest` (instalar como app) |
+| `src/app/opengraph-image.tsx` | imagem de compartilhamento padrão (1200×630) |
+| `src/app/ranking/opengraph-image.tsx` | imagem do ranking, com os líderes atuais |
+| `src/app/time/[shareId]/opengraph-image.tsx` | imagem do time compartilhado, com as escolhas da pessoa |
+| `src/app/robots.ts` / `src/app/sitemap.ts` | `/robots.txt` e `/sitemap.xml` |
+
+Cada página define título, descrição, canonical, Open Graph e card do X/Twitter com `pageMetadata` (`src/lib/seo.ts`). Páginas privadas (`/montar`, `/conta`, `/admin`, senha) ficam fora dos buscadores; times compartilhados têm prévia no WhatsApp/redes, mas também não são indexados. A home tem dados estruturados (JSON-LD `WebSite`).
 
 ## Regras
 

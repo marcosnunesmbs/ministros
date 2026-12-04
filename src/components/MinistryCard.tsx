@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { savePickAction, suggestPoliticianAction } from "@/app/actions/team";
+import { lulaReact, reactions } from "./lula/events";
 import type { Ministry } from "@/data/ministries";
 import type { PoliticianDTO } from "@/lib/types";
 import { Avatar, CommunityTag, politicianMeta } from "./PoliticianBadge";
@@ -22,6 +23,7 @@ export function MinistryCard({ ministry, pick, usedElsewhere, onChange }: Props)
   async function handleSelect(p: PoliticianDTO): Promise<string | null> {
     const res = await savePickAction(ministry.slug, p.id);
     if (!res.ok) return res.error;
+    lulaReact(reactions.picked());
     onChange(ministry.slug, p);
     setEditing(false);
     return null;
@@ -30,6 +32,7 @@ export function MinistryCard({ ministry, pick, usedElsewhere, onChange }: Props)
   async function handleSuggest(input: { name: string; party?: string; uf?: string; photoUrl?: string }): Promise<string | null> {
     const res = await suggestPoliticianAction(ministry.slug, input);
     if (!res.ok) return res.error;
+    lulaReact(reactions.suggested());
     onChange(ministry.slug, res.data);
     setEditing(false);
     return null;
@@ -41,7 +44,10 @@ export function MinistryCard({ ministry, pick, usedElsewhere, onChange }: Props)
     const res = await savePickAction(ministry.slug, null);
     setClearing(false);
     if (!res.ok) setError(res.error);
-    else onChange(ministry.slug, null);
+    else {
+      lulaReact(reactions.cleared());
+      onChange(ministry.slug, null);
+    }
   }
 
   return (

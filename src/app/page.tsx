@@ -1,13 +1,49 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
+import { SITE_AUTHOR, SITE_DESCRIPTION, SITE_NAME } from "@/lib/brand";
+import { pageMetadata } from "@/lib/seo";
+import { getSiteUrl } from "@/lib/siteUrl";
+import { LulaCoach } from "@/components/lula/LulaCoach";
+import { getCurrentUser } from "@/lib/currentUser";
 import { MINISTRIES } from "@/data/ministries";
 
+export const metadata: Metadata = pageMetadata({
+  title: `${SITE_NAME}: monte o time do Lula`,
+  absoluteTitle: true,
+  description: SITE_DESCRIPTION,
+  path: "/",
+  ownImage: true,
+});
+
+async function jsonLd(): Promise<string> {
+  const base = (await getSiteUrl()).origin;
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: SITE_NAME,
+    url: `${base}/`,
+    description: SITE_DESCRIPTION,
+    inLanguage: "pt-BR",
+    image: `${base}/opengraph-image`,
+    author: { "@type": "Person", name: SITE_AUTHOR.name, url: SITE_AUTHOR.url },
+    publisher: {
+      "@type": "Organization",
+      name: SITE_NAME,
+      logo: { "@type": "ImageObject", url: `${base}/icon/512`, width: 512, height: 512 },
+    },
+  };
+  // Evita fechar a tag <script> por acidente.
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export default async function Home() {
-  const session = await getSession();
+  const { user: session } = await getCurrentUser();
+  const ld = await jsonLd();
 
   return (
     <div className="mx-auto max-w-6xl px-4">
-      <section className="py-16 sm:py-24 grid gap-10 lg:grid-cols-[1.2fr_1fr] items-center">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
+      <section className="grid items-center gap-6 py-16 sm:py-24 lg:grid-cols-[3fr_1fr] lg:gap-0">
         <div>
           <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">Escalação ministerial</p>
           <h1 className="mt-3 text-4xl sm:text-5xl font-bold tracking-tight text-balance">
@@ -33,24 +69,26 @@ export default async function Home() {
           </div>
         </div>
 
-        <ol className="grid gap-3">
-          {[
-            ["Crie sua conta", "Só e-mail e senha."],
-            ["Escale cada ministério", "Busque no catálogo ou sugira um nome novo."],
-            ["Compartilhe", "Seu time ganha um link público."],
-          ].map(([title, desc], i) => (
-            <li key={title} className="flex gap-4 rounded-xl border border-stone-200 bg-white p-5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-300 font-bold text-emerald-900">
-                {i + 1}
-              </span>
-              <div>
-                <p className="font-semibold">{title}</p>
-                <p className="text-sm text-stone-600">{desc}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
+        <LulaCoach autoplay className="mx-auto h-64 w-48 sm:h-80 sm:w-60 lg:mx-0 lg:-ml-36 lg:justify-self-start" />
       </section>
+
+      <ol className="grid gap-3 pb-16 sm:grid-cols-3">
+        {[
+          ["Crie sua conta", "Só e-mail e senha."],
+          ["Escale cada ministério", "Busque no catálogo ou sugira um nome novo."],
+          ["Compartilhe", "Seu time ganha um link público."],
+        ].map(([title, desc], i) => (
+          <li key={title} className="flex gap-4 rounded-xl border border-stone-200 bg-white p-5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-300 font-bold text-emerald-900">
+              {i + 1}
+            </span>
+            <div>
+              <p className="font-semibold">{title}</p>
+              <p className="text-sm text-stone-600">{desc}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

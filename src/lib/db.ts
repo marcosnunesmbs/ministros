@@ -8,7 +8,7 @@ declare global {
 export function getClient(): Promise<MongoClient> {
   const uri = process.env.MONGODB_URI;
   if (!uri) {
-    throw new Error("MONGODB_URI não está definida. Configure-a no .env.");
+    throw new Error("MONGODB_URI não está definida. Configure-a no .env ou nas variáveis de ambiente.");
   }
   if (!globalThis._mongoClientPromise) {
     globalThis._mongoClientPromise = new MongoClient(uri).connect().catch((err) => {

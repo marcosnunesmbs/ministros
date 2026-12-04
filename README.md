@@ -29,7 +29,7 @@ npm run dev                          # http://localhost:3000
 
 ## Scripts
 
-- `npm run seed`: faz upsert do catálogo de `src/data/politicians.seed.json` (pode rodar de novo sem problema)
+- `npm run seed`: faz upsert do catálogo de `src/data/politicians.seed.json` (pode rodar de novo sem problema). Usa o `.env` se existir; em produção (Coolify, Docker) usa as variáveis de ambiente do container
 - `npm run parties:normalize`: corrige partidos já gravados para a sigla oficial do TSE (ex.: "União" → "UNIÃO") e lista os que estão fora da lista
 - `npm run test:smoke`: teste da camada de dados contra o Mongo do `.env` (cria e remove os próprios dados)
 - `npm run lint` / `npm run typecheck` / `npm run build`

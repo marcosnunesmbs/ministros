@@ -2,6 +2,7 @@
 // (ex.: "União" → "UNIÃO", "Republicanos" → "REPUBLICANOS").
 // Valores que não correspondem a nenhum partido da lista são apenas listados, não alterados.
 // Uso: npm run parties:normalize
+import "./env";
 import { getClient, getDb } from "../src/lib/db";
 import { findParty } from "../src/data/parties";
 

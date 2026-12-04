@@ -7,10 +7,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "seed": "tsx --env-file=.env scripts/seed.ts",
+    "seed": "tsx scripts/seed.ts",
     "typecheck": "tsc --noEmit",
-    "test:smoke": "tsx --conditions=react-server --env-file=.env scripts/smoke-test.ts",
-    "parties:normalize": "tsx --env-file=.env scripts/normalize-parties.ts"
+    "test:smoke": "tsx --conditions=react-server scripts/smoke-test.ts",
+    "parties:normalize": "tsx scripts/normalize-parties.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

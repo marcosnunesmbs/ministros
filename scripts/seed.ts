@@ -1,5 +1,6 @@
 // Popula o catálogo de figuras políticas e cria os índices.
-// Uso: npm run seed  (lê variáveis do .env)
+// Uso: npm run seed  (usa o .env se existir; senão, as variáveis de ambiente)
+import "./env";
 import { getClient, getDb } from "../src/lib/db";
 import { cleanDisplayName, normalizeName } from "../src/lib/normalize";
 import seed from "../src/data/politicians.seed.json";

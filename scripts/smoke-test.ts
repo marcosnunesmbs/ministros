@@ -1,3 +1,4 @@
+import "./env";
 import { getClient, getDb } from "../src/lib/db";
 import { createUser, findUserByEmail } from "../src/repositories/users";
 import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, countUsage, getPoliticianById } from "../src/repositories/politicians";

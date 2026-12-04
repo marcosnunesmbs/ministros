@@ -1,0 +1,104 @@
+import { getClient, getDb } from "../src/lib/db";
+import { createUser, findUserByEmail } from "../src/repositories/users";
+import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, countUsage, getPoliticianById } from "../src/repositories/politicians";
+import { getOrCreateTeam, setPick, getRanking, getTeamByShareId, resolvePicks } from "../src/repositories/teams";
+import { hashPassword, verifyPassword } from "../src/lib/auth";
+import { normalizeName } from "../src/lib/normalize";
+import { politicianInputSchema } from "../src/lib/validation";
+import { PARTIES } from "../src/data/parties";
+import seed from "../src/data/politicians.seed.json";
+
+// Roda sempre num banco descartável, nunca no banco real configurado no .env.
+const SMOKE_DB = `${process.env.MONGODB_DB || "timeministros"}_smoketest`;
+process.env.MONGODB_DB = SMOKE_DB;
+
+const assert = (c: unknown, m: string) => { if (!c) { console.error("FALHOU:", m); process.exitCode = 1; } else console.log("ok -", m); };
+
+async function run() {
+  const db = await getDb();
+  await db.collection("politicians").insertMany(
+    (seed as { name: string; party?: string; uf?: string }[]).map((p) => ({
+      ...p, normalizedName: normalizeName(p.name), source: "seed", createdAt: new Date(),
+    })),
+  );
+  const tag = Date.now();
+  const u1 = await createUser(`a${tag}@test.dev`, await hashPassword("senha12345"));
+  const u2 = await createUser(`b${tag}@test.dev`, await hashPassword("senha12345"));
+  assert(u1 && u2, "cria usuários");
+  assert((await createUser(`A${tag}@test.dev`, "x")) === null, "e-mail duplicado (case-insensitive) é rejeitado");
+  const found = await findUserByEmail(`a${tag}@test.dev`);
+  assert(found && await verifyPassword("senha12345", found.passwordHash), "verifica senha");
+  assert(found && !(await verifyPassword("errada", found.passwordHash)), "rejeita senha errada");
+
+  const had = (await searchPoliticians("had"))[0];
+  assert(had?.name === "Fernando Haddad", "busca por prefixo de palavra ('had')");
+  assert((await searchPoliticians("sonia"))[0]?.name === "Sônia Guajajara", "busca ignora acento");
+
+  const t1 = await getOrCreateTeam(u1!._id);
+  const t1b = await getOrCreateTeam(u1!._id);
+  assert(t1.shareId === t1b.shareId, "getOrCreateTeam é idempotente");
+
+  assert((await setPick(u1!._id, "fazenda", had._id)).ok, "escala Haddad na Fazenda");
+  const dup = await setPick(u1!._id, "casa-civil", had._id);
+  assert(!dup.ok, "mesma pessoa em dois ministérios é bloqueada");
+  assert((await setPick(u1!._id, "fazenda", had._id)).ok, "re-escalar no mesmo ministério é permitido");
+
+  const { politician: s1 } = await createOrGetPolitician({ name: `Zé Teste ${tag}`, photoUrl: "https://example.com/ze.jpg" }, u1!._id);
+  const { politician: s2, created: c2 } = await createOrGetPolitician({ name: `ze   TESTE ${tag}` }, u2!._id);
+  assert(s1._id.equals(s2._id) && !c2 && s1.source === "user" && s1.photoUrl === "https://example.com/ze.jpg", "sugestão com acento/caixa diferente não duplica");
+
+  await setPick(u1!._id, "saude", s1._id);
+  await setPick(u2!._id, "fazenda", had._id);
+  await setPick(u2!._id, "saude", s1._id);
+  await setPick(u2!._id, "saude", null);
+  const t2 = await getOrCreateTeam(u2!._id);
+  assert(!("saude" in t2.picks), "limpar remove a escolha");
+
+  const pub = await getTeamByShareId(t1.shareId);
+  const resolved = pub ? await resolvePicks(pub) : {};
+  assert(resolved.fazenda?.name === "Fernando Haddad" && resolved.saude?._id.equals(s1._id), "página pública resolve escolhas");
+
+  const r = await getRanking(3);
+  const faz = r.byMinistry.find((m) => m.ministrySlug === "fazenda");
+  assert(faz && faz.top[0].politician.name === "Fernando Haddad" && faz.top[0].count >= 2, "ranking agrega Fazenda");
+  console.log("times:", r.teamCount);
+
+  // partidos: só a lista do TSE, gravando a sigla oficial
+  const pp = (party: string) => politicianInputSchema.safeParse({ name: "Fulano de Tal", party });
+  assert(PARTIES.length === 30, "lista do TSE tem 30 partidos");
+  const uniao = pp("uniao");
+  assert(uniao.success && uniao.data.party === "UNIÃO", "'uniao' vira a sigla oficial UNIÃO");
+  const pcdob = pp("Partido Comunista do Brasil");
+  assert(pcdob.success && pcdob.data.party === "PCdoB", "nome completo vira a sigla (PCdoB)");
+  assert(!pp("PTB").success, "partido fora da lista (PTB, extinto) é rejeitado");
+  const none = pp("");
+  assert(none.success && none.data.party === undefined, "sem partido é permitido");
+
+  // admin: editar e excluir
+  const { politician: adm } = await createOrGetPolitician({ name: `Admin Teste ${tag}`, party: "XX" }, u1!._id, "admin");
+  assert(adm.source === "admin", "admin cadastra com origem 'admin'");
+  const up = await updatePolitician(adm._id, { name: `Admin Editado ${tag}`, photoUrl: "https://example.com/a.png" });
+  const edited = await getPoliticianById(adm._id.toHexString());
+  assert(up.ok && edited?.name === `Admin Editado ${tag}` && edited.photoUrl && !edited.party, "admin edita nome/foto e limpa partido");
+  const clash = await updatePolitician(adm._id, { name: "fernando haddad" });
+  assert(!clash.ok, "edição com nome já existente é rejeitada");
+  assert((await countUsage([s1._id])).get(s1._id.toHexString()) === 1, "conta em quantos times a pessoa está");
+  const del = await deletePolitician(s1._id);
+  const t1after = await getOrCreateTeam(u1!._id);
+  assert(del.deleted && del.teamsAffected === 1 && !("saude" in t1after.picks) && "fazenda" in t1after.picks, "excluir remove dos times e preserva outras escolhas");
+  await deletePolitician(adm._id);
+
+}
+
+(async () => {
+  console.log(`banco de teste: ${SMOKE_DB}`);
+  try {
+    await run();
+  } catch (err) {
+    console.error(err);
+    process.exitCode = 1;
+  } finally {
+    await (await getDb()).dropDatabase();
+    await (await getClient()).close();
+  }
+})();

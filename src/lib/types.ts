@@ -1,0 +1,70 @@
+import type { ObjectId } from "mongodb";
+
+export interface UserDoc {
+  _id: ObjectId;
+  email: string;
+  passwordHash: string;
+  /** Nome de exibição, preenchido em "Minha conta". */
+  name?: string;
+  /** Sessões emitidas antes disso deixam de valer (troca/redefinição de senha). */
+  passwordChangedAt?: Date;
+  createdAt: Date;
+  updatedAt?: Date;
+}
+
+export interface PasswordResetDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  /** SHA-256 do token; o token em si só existe no link enviado por e-mail. */
+  tokenHash: string;
+  expiresAt: Date;
+  usedAt?: Date;
+  createdAt: Date;
+}
+
+/** seed = catálogo inicial, admin = cadastrado no painel, user = sugerido por usuário */
+export type PoliticianSource = "seed" | "admin" | "user";
+
+export interface PoliticianDoc {
+  _id: ObjectId;
+  name: string;
+  normalizedName: string;
+  party?: string;
+  uf?: string;
+  photoUrl?: string;
+  source: PoliticianSource;
+  createdBy?: ObjectId;
+  createdAt: Date;
+  updatedAt?: Date;
+}
+
+export interface TeamDoc {
+  _id: ObjectId;
+  userId: ObjectId;
+  shareId: string;
+  isPublic: boolean;
+  picks: Record<string, ObjectId>;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+/** Versão serializável de um político, segura para enviar ao client. */
+export interface PoliticianDTO {
+  id: string;
+  name: string;
+  party?: string;
+  uf?: string;
+  photoUrl?: string;
+  source: PoliticianSource;
+}
+
+export function toPoliticianDTO(p: PoliticianDoc): PoliticianDTO {
+  return {
+    id: p._id.toHexString(),
+    name: p.name,
+    party: p.party,
+    uf: p.uf,
+    photoUrl: p.photoUrl,
+    source: p.source,
+  };
+}

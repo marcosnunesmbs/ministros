@@ -67,6 +67,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
                       label: user.name ? user.name.split(" ")[0] : "Minha conta",
                       email: user.email,
                       isAdmin: isAdminEmail(user.email),
+                      termsPending: user.termsPending,
                     }
                   : null
               }
@@ -76,6 +77,14 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <FieldBackdrop />
         <main className="flex-1">{children}</main>
         <footer className="border-t border-stone-200 py-6 text-center text-xs text-stone-500">
+          <p className="mb-2 flex justify-center gap-4">
+            <Link href="/termos" className="hover:text-emerald-700 hover:underline">
+              Termos de uso
+            </Link>
+            <Link href="/privacidade" className="hover:text-emerald-700 hover:underline">
+              Política de privacidade
+            </Link>
+          </p>
           <p>Projeto lúdico e não oficial. Sem vínculo com o Governo Federal. |
             Desenvolvido por{" "}
             <a

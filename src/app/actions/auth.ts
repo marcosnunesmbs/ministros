@@ -1,5 +1,6 @@
 "use server";
 
+import { TERMS_VERSION } from "@/lib/legal";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
@@ -38,6 +39,7 @@ export async function signupAction(_prev: AuthFormState, formData: FormData): Pr
     email: String(formData.get("email") ?? ""),
     password: String(formData.get("password") ?? ""),
     confirmPassword: String(formData.get("confirmPassword") ?? ""),
+    acceptTerms: formData.get("acceptTerms") === "on" ? "on" : undefined,
   };
   const parsed = signupSchema.safeParse(raw);
   if (!parsed.success) {
@@ -52,7 +54,9 @@ export async function signupAction(_prev: AuthFormState, formData: FormData): Pr
   const captcha = await verifyTurnstile(formData.get(TURNSTILE_FIELD), ip);
   if (!captcha.ok) return { error: captcha.error, email: raw.email };
 
-  const user = await createUser(parsed.data.email, await hashPassword(parsed.data.password));
+  const user = await createUser(parsed.data.email, await hashPassword(parsed.data.password), {
+    termsVersion: TERMS_VERSION,
+  });
   if (!user) {
     return { fieldErrors: { email: "Este e-mail já está cadastrado." }, email: raw.email };
   }

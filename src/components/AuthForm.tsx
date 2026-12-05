@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import type { AuthFormState } from "@/app/actions/auth";
 import { Turnstile } from "./Turnstile";
+import { TermsCheckbox } from "./account/TermsCheckbox";
 
 interface Props {
   mode: "login" | "signup";
@@ -77,6 +78,8 @@ export function AuthForm({ mode, action, next, turnstileSiteKey }: Props) {
             )}
           </label>
         )}
+
+        {isSignup && <TermsCheckbox error={state.fieldErrors?.acceptTerms} />}
 
         {state.error && (
           <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">

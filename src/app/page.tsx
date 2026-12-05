@@ -36,13 +36,19 @@ async function jsonLd(): Promise<string> {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ conta?: string }> }) {
+  const { conta } = await searchParams;
   const { user: session } = await getCurrentUser();
   const ld = await jsonLd();
 
   return (
     <div className="mx-auto max-w-6xl px-4">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
+      {conta === "excluida" && (
+        <p role="status" className="mt-6 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Sua conta foi excluída, junto com seu time e seus dados. Obrigado por ter participado!
+        </p>
+      )}
       <section className="grid items-center gap-6 py-16 sm:py-24 lg:grid-cols-[3fr_1fr] lg:gap-0">
         <div>
           <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">Escalação ministerial</p>

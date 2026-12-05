@@ -13,6 +13,9 @@ export interface UserDoc {
   /** Conta bloqueada pelo admin: não entra nem mantém sessão. */
   blockedAt?: Date;
   lastLoginAt?: Date;
+  /** Quando aceitou os Termos de uso e a Política de privacidade, e qual versão (ver src/lib/legal.ts). */
+  termsAcceptedAt?: Date;
+  termsVersion?: string;
   createdAt: Date;
   updatedAt?: Date;
 }

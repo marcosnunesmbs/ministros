@@ -4,7 +4,8 @@ import { after } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { createSession, hashPassword, verifyPassword } from "@/lib/auth";
+import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
+import { TERMS_VERSION } from "@/lib/legal";
 import { getCurrentUser } from "@/lib/currentUser";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { rateLimit } from "@/lib/rateLimit";
@@ -21,7 +22,15 @@ import {
   consumePasswordResetToken,
   createPasswordResetToken,
 } from "@/repositories/passwordResets";
-import { findUserByEmail, getUserById, touchLastLogin, updateUserName, updateUserPassword } from "@/repositories/users";
+import {
+  acceptTerms,
+  deleteUserCascade,
+  findUserByEmail,
+  getUserById,
+  touchLastLogin,
+  updateUserName,
+  updateUserPassword,
+} from "@/repositories/users";
 
 export interface FormState {
   ok?: boolean;
@@ -157,4 +166,46 @@ export async function changePasswordAction(_prev: FormState, formData: FormData)
   // Sessões antigas (outros aparelhos) caem; esta recebe um token novo.
   await createSession({ userId: doc._id.toHexString(), email: doc.email });
   return { ok: true, message: "Senha alterada. Você saiu automaticamente dos outros aparelhos." };
+}
+
+// ---------- LGPD: aceite dos termos e exclusão da conta ----------
+
+export async function acceptTermsAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await getCurrentUser();
+  if (!user) return { error: "Sessão expirada. Faça login novamente." };
+  if (formData.get("acceptTerms") !== "on") {
+    return { fieldErrors: { acceptTerms: "Marque a caixa para aceitar os Termos de uso e a Política de privacidade." } };
+  }
+  await acceptTerms(user.id, TERMS_VERSION);
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Pronto! Aceite registrado." };
+}
+
+const DELETE_CONFIRMATION = "EXCLUIR";
+
+/** Exclui a própria conta (time, links de senha e autoria das sugestões) depois de conferir a senha. */
+export async function deleteAccountAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const { user } = await getCurrentUser();
+  if (!user) return { error: "Sessão expirada. Faça login novamente." };
+
+  const password = String(formData.get("password") ?? "");
+  const confirmation = String(formData.get("confirmation") ?? "").trim().toUpperCase();
+  const fieldErrors: Record<string, string> = {};
+  if (!password) fieldErrors.password = "Digite sua senha.";
+  if (confirmation !== DELETE_CONFIRMATION) fieldErrors.confirmation = `Digite ${DELETE_CONFIRMATION} para confirmar.`;
+  if (Object.keys(fieldErrors).length) return { fieldErrors };
+
+  if (!rateLimit(`delete-account:${user.id.toHexString()}`, 5, 15 * 60 * 1000)) {
+    return { error: "Muitas tentativas. Aguarde alguns minutos." };
+  }
+
+  const doc = await getUserById(user.id);
+  if (!doc || !(await verifyPassword(password, doc.passwordHash))) {
+    return { fieldErrors: { password: "Senha incorreta." } };
+  }
+
+  await deleteUserCascade(doc._id);
+  await destroySession();
+  revalidatePath("/ranking");
+  redirect("/?conta=excluida");
 }

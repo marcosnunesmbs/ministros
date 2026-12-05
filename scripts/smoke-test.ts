@@ -2,7 +2,9 @@ import "./env";
 import { getClient, getDb } from "../src/lib/db";
 import { allParliamentarians, getParliamentarian, getParliamentStatus, searchParliament } from "../src/lib/parliament";
 import { syncPoliticiansWithParliament } from "../src/repositories/parliamentSync";
-import { createUser, findUserByEmail } from "../src/repositories/users";
+import { acceptTerms, createUser, deleteUserCascade, findUserByEmail, getUserById } from "../src/repositories/users";
+import { buildUserExport } from "../src/repositories/userData";
+import { TERMS_VERSION, hasAcceptedCurrentTerms } from "../src/lib/legal";
 import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, countUsage, getPoliticianById, getPoliticianStats, topMinistryByPolitician, existingNormalizedNames } from "../src/repositories/politicians";
 import { getOrCreateTeam, setPick, getRanking, getTeamByShareId, resolvePicks } from "../src/repositories/teams";
 import { hashPassword, verifyPassword } from "../src/lib/auth";
@@ -70,6 +72,26 @@ async function run() {
   const st = await getPoliticianStats(had._id);
   assert(st.totalTeams >= 2 && st.byMinistry[0]?.slug === "fazenda" && st.teamCount >= st.totalTeams, "estatística da figura (modal)");
   assert((await topMinistryByPolitician([had._id])).get(had._id.toHexString())?.slug === "fazenda", "ministério mais escalado por figura (admin)");
+  // LGPD: aceite, exportação e exclusão da própria conta.
+  const u3 = await createUser(`c${tag}@test.dev`, await hashPassword("senha12345"), { termsVersion: TERMS_VERSION });
+  assert(u3 && hasAcceptedCurrentTerms(u3) && u3.termsAcceptedAt, "cadastro grava o aceite dos termos");
+  assert(!hasAcceptedCurrentTerms(u1!), "conta antiga fica com aceite pendente");
+  await acceptTerms(u1!._id, TERMS_VERSION);
+  assert(hasAcceptedCurrentTerms((await getUserById(u1!._id))!), "aceite posterior registrado");
+  await setPick(u3!._id, "saude", had._id);
+  const { politician: s3 } = await createOrGetPolitician({ name: `Sugestão LGPD ${tag}`, party: "PT" }, u3!._id);
+  const exp = await buildUserExport(u3!._id, "https://exemplo.test");
+  const expText = JSON.stringify(exp);
+  assert(
+    exp?.conta.email === `c${tag}@test.dev` && exp.time?.escalacao[0]?.figura.nome === "Geraldo Alckmin" &&
+      exp.figurasQueVoceSugeriu.length === 1 && !expText.includes("passwordHash") && !expText.includes("$2"),
+    "exportação traz conta, time e sugestões, sem senha",
+  );
+  await deleteUserCascade(u3!._id);
+  const polAfter = await getPoliticianById(s3._id.toHexString());
+  assert(!(await getUserById(u3!._id)) && polAfter && !polAfter.createdBy, "excluir conta apaga e anonimiza sugestões");
+  assert(!(await (await getDb()).collection("teams").findOne({ userId: u3!._id })), "excluir conta apaga o time");
+
   console.log("times:", r.teamCount);
 
   // Dados abertos (rede): se a Câmara/Senado estiverem fora do ar, só avisa.

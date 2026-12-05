@@ -2,11 +2,14 @@ import "server-only";
 import { ObjectId } from "mongodb";
 import { getSession } from "./auth";
 import { getUserById } from "@/repositories/users";
+import { hasAcceptedCurrentTerms } from "./legal";
 
 export interface CurrentUser {
   id: ObjectId;
   email: string;
   name?: string;
+  /** Ainda não aceitou a versão vigente dos Termos/Política (mostra alerta em "Minha conta"). */
+  termsPending: boolean;
 }
 
 /**
@@ -25,5 +28,8 @@ export async function getCurrentUser(): Promise<{ user: CurrentUser | null; stal
   if (doc.blockedAt) return { user: null, stale: true };
   const cutoff = Math.max(doc.passwordChangedAt?.getTime() ?? 0, doc.sessionsRevokedAt?.getTime() ?? 0);
   if (cutoff && (session.issuedAt ?? 0) < Math.floor(cutoff / 1000)) return { user: null, stale: true };
-  return { user: { id: doc._id, email: doc.email, name: doc.name }, stale: false };
+  return {
+    user: { id: doc._id, email: doc.email, name: doc.name, termsPending: !hasAcceptedCurrentTerms(doc) },
+    stale: false,
+  };
 }

@@ -9,6 +9,7 @@ export const signupSchema = z
       .min(8, "A senha precisa ter pelo menos 8 caracteres")
       .max(128, "Senha longa demais"),
     confirmPassword: z.string(),
+    acceptTerms: z.literal("on", { message: "Para criar a conta, aceite os Termos de uso e a Política de privacidade." }),
   })
   .refine((d) => d.password === d.confirmPassword, {
     message: "As senhas não conferem",

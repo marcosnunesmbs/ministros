@@ -52,6 +52,14 @@ No topo de `/montar` há o painel **Procurar figuras políticas**: busca por nom
 - O campo de busca de cada card ("Escalar alguém" / "Trocar") também consulta Câmara e Senado a partir de 2 letras; "+ Adicionar" (cadastro manual) fica como última opção.
 - Não precisa de chave nem variável de ambiente.
 
+## Privacidade e LGPD
+
+- Páginas `/termos` e `/privacidade` (links no rodapé). Contato do controlador: `PRIVACY_CONTACT_EMAIL` (opcional; sem ele, aponta para o site do desenvolvedor).
+- Cadastro exige marcar o aceite; grava `termsAcceptedAt` e `termsVersion` no usuário. A versão vigente fica em `src/lib/legal.ts` (`TERMS_VERSION`): ao mudar os textos de forma relevante, troque a data e todos voltam a ver a pendência.
+- Contas sem o aceite da versão vigente veem uma bolinha vermelha em "Minha conta" e um aviso para aceitar.
+- Minha conta → **Exportar meus dados**: `GET /conta/exportar` baixa um JSON com conta, time, figuras sugeridas e pedidos de nova senha (sem hash de senha).
+- Minha conta → **Excluir conta**: pede a senha e a palavra EXCLUIR; apaga conta, time e pedidos de senha e remove a autoria das figuras sugeridas.
+
 ## Painel admin (`/admin`)
 
 Disponível para os e-mails listados em `ADMIN_EMAILS`; para os demais, todas as rotas do admin respondem 404. Tem três abas:

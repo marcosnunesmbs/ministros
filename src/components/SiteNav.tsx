@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { logoutAction } from "@/app/actions/auth";
 
 interface Props {
-  user: { label: string; email: string; isAdmin: boolean } | null;
+  user: { label: string; email: string; isAdmin: boolean; termsPending?: boolean } | null;
 }
 
 interface Item {
@@ -14,6 +14,14 @@ interface Item {
   label: string;
   title?: string;
   tone?: "admin" | "primary";
+  /** Mostra a bolinha vermelha de pendência. */
+  alert?: boolean;
+}
+
+function AlertDot({ className = "" }: { className?: string }) {
+  return (
+    <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full bg-red-600 ring-2 ring-white ${className}`} />
+  );
 }
 
 /** Navegação do topo: links em linha a partir de sm; menu sanfona no celular. */
@@ -29,7 +37,12 @@ export function SiteNav({ user }: Props) {
       ? [
           ...(user.isAdmin ? [{ href: "/admin", label: "Admin", tone: "admin" as const }] : []),
           { href: "/montar", label: "Meu time" },
-          { href: "/conta", label: user.label, title: user.email },
+          {
+            href: user.termsPending ? "/conta#termos" : "/conta",
+            label: user.label,
+            title: user.termsPending ? `${user.email} · pendência: aceite dos termos` : user.email,
+            alert: user.termsPending,
+          },
         ]
       : [
           { href: "/login", label: "Entrar" },
@@ -59,7 +72,10 @@ export function SiteNav({ user }: Props) {
     };
   }, [open]);
 
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string) => {
+    const path = href.split("#")[0];
+    return pathname === path || pathname.startsWith(`${path}/`);
+  };
 
   const desktopClass = (item: Item) => {
     if (item.tone === "primary") return "rounded-md bg-emerald-700 px-3 py-1.5 font-medium text-white hover:bg-emerald-800";
@@ -78,9 +94,15 @@ export function SiteNav({ user }: Props) {
             href={item.href}
             title={item.title}
             aria-current={isActive(item.href) ? "page" : undefined}
-            className={desktopClass(item)}
+            className={`${desktopClass(item)} ${item.alert ? "inline-flex items-center gap-1.5" : ""}`}
           >
             {item.label}
+            {item.alert && (
+              <>
+                <AlertDot />
+                <span className="sr-only">(pendência)</span>
+              </>
+            )}
           </Link>
         ))}
         {user && (
@@ -103,9 +125,10 @@ export function SiteNav({ user }: Props) {
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
           aria-controls="mobile-menu"
-          aria-label={open ? "Fechar menu" : "Abrir menu"}
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-stone-700 hover:bg-stone-100"
+          aria-label={open ? "Fechar menu" : user?.termsPending ? "Abrir menu (há uma pendência na sua conta)" : "Abrir menu"}
+          className="relative flex h-10 w-10 items-center justify-center rounded-lg text-stone-700 hover:bg-stone-100"
         >
+          {user?.termsPending && !open && <AlertDot className="absolute right-1.5 top-1.5" />}
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
             {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
           </svg>
@@ -133,7 +156,15 @@ export function SiteNav({ user }: Props) {
                   isActive(item.href) ? "bg-emerald-50 font-semibold text-emerald-800" : "hover:bg-stone-100"
                 } ${item.tone === "admin" ? "text-emerald-700" : ""}`}
               >
-                {item.href === "/conta" ? "Minha conta" : item.label}
+                <span className="inline-flex items-center gap-2">
+                  {item.href.startsWith("/conta") ? "Minha conta" : item.label}
+                  {item.alert && (
+                    <>
+                      <AlertDot />
+                      <span className="text-xs font-normal text-red-700">pendência</span>
+                    </>
+                  )}
+                </span>
               </Link>
             ))}
             {user && (

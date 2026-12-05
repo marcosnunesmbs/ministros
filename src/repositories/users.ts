@@ -17,12 +17,18 @@ export async function getUserById(id: ObjectId): Promise<UserDoc | null> {
 }
 
 /** Cria o usuário. Retorna null se o e-mail já estiver cadastrado. */
-export async function createUser(email: string, passwordHash: string): Promise<UserDoc | null> {
+export async function createUser(
+  email: string,
+  passwordHash: string,
+  opts: { termsVersion?: string } = {},
+): Promise<UserDoc | null> {
+  const now = new Date();
   const doc: UserDoc = {
     _id: new ObjectId(),
     email: email.toLowerCase(),
     passwordHash,
-    createdAt: new Date(),
+    createdAt: now,
+    ...(opts.termsVersion ? { termsAcceptedAt: now, termsVersion: opts.termsVersion } : {}),
   };
   try {
     await (await users()).insertOne(doc);
@@ -133,10 +139,22 @@ export async function revokeUserSessions(id: ObjectId): Promise<boolean> {
 }
 
 /** Exclui a conta, o time e os links de senha. Nomes que a pessoa sugeriu continuam no catálogo. */
+/** Registra o aceite dos Termos/Política na versão informada. */
+export async function acceptTerms(id: ObjectId, version: string): Promise<void> {
+  const now = new Date();
+  await (await users()).updateOne({ _id: id }, { $set: { termsAcceptedAt: now, termsVersion: version, updatedAt: now } });
+}
+
+/**
+ * Apaga a conta e tudo que é dela: time, pedidos de redefinição de senha e o vínculo com
+ * as figuras que sugeriu (as figuras continuam no catálogo, sem autoria, porque podem estar
+ * em times de outras pessoas).
+ */
 export async function deleteUserCascade(id: ObjectId): Promise<boolean> {
   const db = await getDb();
   await db.collection("teams").deleteMany({ userId: id });
   await db.collection("password_resets").deleteMany({ userId: id });
+  await db.collection("politicians").updateMany({ createdBy: id }, { $unset: { createdBy: "" } });
   const res = await db.collection("users").deleteOne({ _id: id });
   return res.deletedCount > 0;
 }

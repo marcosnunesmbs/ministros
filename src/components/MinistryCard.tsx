@@ -5,7 +5,8 @@ import { savePickAction, suggestPoliticianAction } from "@/app/actions/team";
 import { lulaReact, reactions } from "./lula/events";
 import type { Ministry } from "@/data/ministries";
 import type { PoliticianDTO } from "@/lib/types";
-import { Avatar, CommunityTag, politicianMeta } from "./PoliticianBadge";
+import { CommunityTag, politicianMeta } from "./PoliticianBadge";
+import { PoliticianPhotoButton } from "./PoliticianPhotoButton";
 import { PoliticianPicker } from "./PoliticianPicker";
 
 interface Props {
@@ -69,7 +70,7 @@ export function MinistryCard({ ministry, pick, usedElsewhere, onChange }: Props)
           />
         ) : pick ? (
           <div className="flex items-center gap-3">
-            <Avatar name={pick.name} photoUrl={pick.photoUrl} />
+            <PoliticianPhotoButton id={pick.id} name={pick.name} photoUrl={pick.photoUrl} size="xl" />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold" title={pick.name}>
                 {pick.name}

@@ -1,7 +1,7 @@
 import "./env";
 import { getClient, getDb } from "../src/lib/db";
 import { createUser, findUserByEmail } from "../src/repositories/users";
-import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, countUsage, getPoliticianById } from "../src/repositories/politicians";
+import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, countUsage, getPoliticianById, getPoliticianStats, topMinistryByPolitician } from "../src/repositories/politicians";
 import { getOrCreateTeam, setPick, getRanking, getTeamByShareId, resolvePicks } from "../src/repositories/teams";
 import { hashPassword, verifyPassword } from "../src/lib/auth";
 import { normalizeName } from "../src/lib/normalize";
@@ -62,6 +62,9 @@ async function run() {
   const r = await getRanking(3);
   const faz = r.byMinistry.find((m) => m.ministrySlug === "fazenda");
   assert(faz && faz.top[0].politician.name === "Geraldo Alckmin" && faz.top[0].count >= 2, "ranking agrega Fazenda");
+  const st = await getPoliticianStats(had._id);
+  assert(st.totalTeams >= 2 && st.byMinistry[0]?.slug === "fazenda" && st.teamCount >= st.totalTeams, "estatística da figura (modal)");
+  assert((await topMinistryByPolitician([had._id])).get(had._id.toHexString())?.slug === "fazenda", "ministério mais escalado por figura (admin)");
   console.log("times:", r.teamCount);
 
   // partidos: só a lista do TSE, gravando a sigla oficial

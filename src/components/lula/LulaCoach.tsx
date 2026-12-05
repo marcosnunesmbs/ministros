@@ -20,9 +20,11 @@ interface Props {
   listen?: boolean;
   /** Faz uma ação aleatória de tempos em tempos (home). */
   autoplay?: boolean;
+  /** Lado em que o balão de fala se apoia no celular ("right" quando o Lula fica no canto direito). */
+  bubbleSide?: "left" | "right";
 }
 
-export function LulaCoach({ className, listen, autoplay }: Props) {
+export function LulaCoach({ className, listen, autoplay, bubbleSide = "left" }: Props) {
   const mountRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<CoachScene | null>(null);
   const lastAction = useRef<CoachAction | null>(null);
@@ -147,7 +149,7 @@ export function LulaCoach({ className, listen, autoplay }: Props) {
         <div
           key={bubble.id}
           role="status"
-          className="lula-bubble pointer-events-none absolute bottom-[92%] left-1 z-10 max-w-[14rem] rounded-2xl bg-white px-3 py-1.5 text-sm font-semibold text-emerald-900 shadow-lg ring-1 ring-stone-200 lg:left-1/2 lg:-translate-x-1/2 lg:text-center"
+          className={`lula-bubble pointer-events-none absolute bottom-[92%] z-10 max-w-[14rem] ${bubbleSide === "right" ? "right-1 text-right lg:right-auto lg:text-center" : "left-1"} rounded-2xl bg-white px-3 py-1.5 text-sm font-semibold text-emerald-900 shadow-lg ring-1 ring-stone-200 lg:left-1/2 lg:-translate-x-1/2 lg:text-center`}
         >
           {bubble.text}
         </div>

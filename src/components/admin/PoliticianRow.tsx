@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { adminDeletePoliticianAction, adminUpdatePoliticianAction } from "@/app/actions/admin";
 import type { PoliticianDTO } from "@/lib/types";
-import { Avatar } from "../Avatar";
+import { PoliticianModal, PoliticianPhotoButton } from "../PoliticianPhotoButton";
 import { PoliticianFields } from "./PoliticianFields";
 
 const SOURCE_LABEL: Record<PoliticianDTO["source"], { text: string; cls: string }> = {
@@ -12,8 +12,16 @@ const SOURCE_LABEL: Record<PoliticianDTO["source"], { text: string; cls: string 
   user: { text: "sugerido", cls: "bg-amber-100 text-amber-800" },
 };
 
-export function PoliticianRow({ politician: p, usage }: { politician: PoliticianDTO; usage: number }) {
+interface RowProps {
+  politician: PoliticianDTO;
+  usage: number;
+  /** Ministério em que a figura é mais escalada (se estiver em algum time). */
+  topMinistry?: { name: string; count: number };
+}
+
+export function PoliticianRow({ politician: p, usage, topMinistry }: RowProps) {
   const [mode, setMode] = useState<"view" | "edit" | "confirmDelete">("view");
+  const [statsOpen, setStatsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const source = SOURCE_LABEL[p.source];
@@ -66,7 +74,7 @@ export function PoliticianRow({ politician: p, usage }: { politician: Politician
 
   return (
     <li className="flex flex-wrap items-center gap-3 px-4 py-3">
-      <Avatar name={p.name} photoUrl={p.photoUrl} />
+      <PoliticianPhotoButton id={p.id} name={p.name} photoUrl={p.photoUrl} size="md" />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-2">
           <span className="truncate font-medium">{p.name}</span>
@@ -78,6 +86,7 @@ export function PoliticianRow({ politician: p, usage }: { politician: Politician
           {[p.party, p.uf].filter(Boolean).join(" · ") || "sem partido/UF"}
           {" · "}
           {usage === 1 ? "em 1 time" : `em ${usage} times`}
+          {topMinistry && ` · mais em ${topMinistry.name} (${topMinistry.count})`}
           {!p.photoUrl && " · sem foto"}
         </p>
       </div>
@@ -100,6 +109,9 @@ export function PoliticianRow({ politician: p, usage }: { politician: Politician
         </div>
       ) : (
         <div className="flex gap-1 text-sm">
+          <button onClick={() => setStatsOpen(true)} className="rounded-md px-2.5 py-1 text-stone-600 hover:bg-stone-100">
+            Estatísticas
+          </button>
           <button onClick={() => setMode("edit")} className="rounded-md px-2.5 py-1 font-medium text-emerald-700 hover:bg-emerald-50">
             Editar
           </button>
@@ -109,6 +121,9 @@ export function PoliticianRow({ politician: p, usage }: { politician: Politician
         </div>
       )}
       {error && <p className="w-full text-sm text-red-600">{error}</p>}
+      {statsOpen && (
+        <PoliticianModal id={p.id} fallbackName={p.name} fallbackPhoto={p.photoUrl} onClose={() => setStatsOpen(false)} />
+      )}
     </li>
   );
 }

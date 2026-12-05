@@ -4,7 +4,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminSession } from "@/lib/admin";
 import { toPoliticianDTO, type PoliticianSource } from "@/lib/types";
-import { countUsage, listPoliticiansForAdmin } from "@/repositories/politicians";
+import { countUsage, listPoliticiansForAdmin, topMinistryByPolitician } from "@/repositories/politicians";
+import { MINISTRIES } from "@/data/ministries";
 import { CreatePoliticianForm } from "@/components/admin/CreatePoliticianForm";
 import { PoliticianRow } from "@/components/admin/PoliticianRow";
 
@@ -31,7 +32,9 @@ export default async function AdminPoliticiansPage({ searchParams }: { searchPar
   const page = Math.max(1, Number.parseInt(sp.pagina ?? "1", 10) || 1);
 
   const { items, total } = await listPoliticiansForAdmin({ query: q, source, page, pageSize: PAGE_SIZE });
-  const usage = await countUsage(items.map((p) => p._id));
+  const ids = items.map((p) => p._id);
+  const [usage, topMinistry] = await Promise.all([countUsage(ids), topMinistryByPolitician(ids)]);
+  const ministryName = new Map(MINISTRIES.map((m) => [m.slug, m.name]));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const pageHref = (n: number) => {
@@ -85,7 +88,12 @@ export default async function AdminPoliticiansPage({ searchParams }: { searchPar
       <ul className="mt-2 divide-y divide-stone-100 overflow-hidden rounded-xl border border-stone-200 bg-white">
         {items.length === 0 && <li className="px-4 py-6 text-center text-sm text-stone-500">Nada encontrado.</li>}
         {items.map((p) => (
-          <PoliticianRow key={p._id.toHexString()} politician={toPoliticianDTO(p)} usage={usage.get(p._id.toHexString()) ?? 0} />
+          <PoliticianRow key={p._id.toHexString()} politician={toPoliticianDTO(p)} usage={usage.get(p._id.toHexString()) ?? 0}
+            topMinistry={(() => {
+              const t = topMinistry.get(p._id.toHexString());
+              return t ? { name: ministryName.get(t.slug) ?? t.slug, count: t.count } : undefined;
+            })()}
+          />
         ))}
       </ul>
 

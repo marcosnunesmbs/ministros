@@ -3,7 +3,7 @@ import Link from "next/link";
 import { pageMetadata } from "@/lib/seo";
 import { MINISTRIES } from "@/data/ministries";
 import { getDashboardStats } from "@/repositories/stats";
-import { Avatar } from "@/components/Avatar";
+import { PoliticianPhotoButton } from "@/components/PoliticianPhotoButton";
 import { BarList, ColumnChart, Panel, StatTile, fmt } from "@/components/admin/charts";
 
 export const metadata: Metadata = pageMetadata({
@@ -84,7 +84,7 @@ export default async function AdminDashboardPage() {
               key: p._id.toHexString(),
               label: (
                 <span className="inline-flex min-w-0 items-center gap-2">
-                  <Avatar name={p.name} photoUrl={p.photoUrl} size="sm" />
+                  <PoliticianPhotoButton id={p._id.toHexString()} name={p.name} photoUrl={p.photoUrl} size="sm" />
                   <span className="truncate">{p.name}</span>
                   <span className="shrink-0 text-xs text-stone-500">{[p.party, p.uf].filter(Boolean).join(" · ")}</span>
                 </span>

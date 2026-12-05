@@ -165,3 +165,49 @@ export async function countUsage(ids: ObjectId[]): Promise<Map<string, number>> 
     .toArray();
   return new Map(rows.map((r) => [r._id.toHexString(), r.count]));
 }
+
+export interface PoliticianStats {
+  /** Em quantos times (pessoas) a figura foi escalada, em qualquer ministério. */
+  totalTeams: number;
+  /** Quantos times existem no total (base para o percentual). */
+  teamCount: number;
+  /** Ministérios em que foi escalada, do mais para o menos escolhido. */
+  byMinistry: { slug: string; count: number }[];
+}
+
+/** Estatística pública de uma figura política: por quantos foi escolhida e em quais ministérios. */
+export async function getPoliticianStats(id: ObjectId): Promise<PoliticianStats> {
+  const col = (await getDb()).collection<TeamDoc>("teams");
+  const [teamCount, rows] = await Promise.all([
+    col.countDocuments({}),
+    col
+      .aggregate<{ _id: string; count: number }>([
+        { $project: { p: { $objectToArray: "$picks" } } },
+        { $unwind: "$p" },
+        { $match: { "p.v": id } },
+        { $group: { _id: "$p.k", count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } },
+      ])
+      .toArray(),
+  ]);
+  // Uma pessoa só pode estar em um ministério por time, então a soma = nº de times.
+  const totalTeams = rows.reduce((a, r) => a + r.count, 0);
+  return { totalTeams, teamCount, byMinistry: rows.map((r) => ({ slug: r._id, count: r.count })) };
+}
+
+/** Para cada figura pedida, o ministério em que ela foi mais escalada (empate: ordem alfabética do slug). */
+export async function topMinistryByPolitician(ids: ObjectId[]): Promise<Map<string, { slug: string; count: number }>> {
+  if (ids.length === 0) return new Map();
+  const rows = await (await getDb())
+    .collection<TeamDoc>("teams")
+    .aggregate<{ _id: ObjectId; slug: string; count: number }>([
+      { $project: { p: { $objectToArray: "$picks" } } },
+      { $unwind: "$p" },
+      { $match: { "p.v": { $in: ids } } },
+      { $group: { _id: { v: "$p.v", k: "$p.k" }, count: { $sum: 1 } } },
+      { $sort: { count: -1, "_id.k": 1 } },
+      { $group: { _id: "$_id.v", slug: { $first: "$_id.k" }, count: { $first: "$count" } } },
+    ])
+    .toArray();
+  return new Map(rows.map((r) => [r._id.toHexString(), { slug: r.slug, count: r.count }]));
+}

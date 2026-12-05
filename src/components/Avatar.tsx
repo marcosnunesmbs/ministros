@@ -11,6 +11,8 @@ const SIZES = {
   sm: "h-8 w-8 text-xs",
   md: "h-10 w-10 text-sm",
   lg: "h-12 w-12 text-base",
+  xl: "h-14 w-14 text-lg",
+  "2xl": "h-28 w-28 text-3xl",
 } as const;
 
 interface Props {

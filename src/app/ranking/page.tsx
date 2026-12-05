@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
 import { MINISTRIES, MINISTRY_AREAS } from "@/data/ministries";
 import { getRanking, type MinistryRanking } from "@/repositories/teams";
-import { Avatar, CommunityTag, politicianMeta } from "@/components/PoliticianBadge";
+import { CommunityTag, politicianMeta } from "@/components/PoliticianBadge";
+import { PoliticianPhotoButton } from "@/components/PoliticianPhotoButton";
 import { CoachDock } from "@/components/lula/CoachDock";
 
 export const metadata: Metadata = pageMetadata({
@@ -51,10 +52,11 @@ export default async function RankingPage() {
                                   <span className="w-3 shrink-0 text-center text-xs text-stone-400 tabular-nums">
                                     {i + 1}
                                   </span>
-                                  <Avatar
+                                  <PoliticianPhotoButton
+                                    id={e.politician._id.toHexString()}
                                     name={e.politician.name}
                                     photoUrl={e.politician.photoUrl}
-                                    size={i === 0 ? "md" : "sm"}
+                                    size={i === 0 ? "xl" : "lg"}
                                   />
                                   <div className="min-w-0 flex-1">
                                     <div className="flex items-center justify-between gap-2 text-sm">

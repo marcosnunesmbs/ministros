@@ -103,6 +103,12 @@ export function PoliticianModal({
               <dt className="sr-only">Estado</dt>
               <dd>{p ? p.uf || "UF não informada" : "…"}</dd>
             </div>
+            {p?.office && (
+              <div className="rounded-full bg-sky-100 px-3 py-1 text-sky-800">
+                <dt className="sr-only">Cargo</dt>
+                <dd>{p.office}</dd>
+              </div>
+            )}
             {p?.source === "user" && (
               <div className="rounded-full bg-amber-100 px-3 py-1 text-amber-800">
                 <dt className="sr-only">Origem</dt>

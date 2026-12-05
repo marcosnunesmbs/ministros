@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { savePickAction, suggestPoliticianAction } from "@/app/actions/team";
+import { addParliamentarianAction, savePickAction, suggestPoliticianAction } from "@/app/actions/team";
 import { lulaReact, reactions } from "./lula/events";
 import type { Ministry } from "@/data/ministries";
 import type { PoliticianDTO } from "@/lib/types";
@@ -39,6 +39,15 @@ export function MinistryCard({ ministry, pick, usedElsewhere, onChange }: Props)
     return null;
   }
 
+  async function handleParliamentarian(ref: string): Promise<string | null> {
+    const res = await addParliamentarianAction(ministry.slug, ref);
+    if (!res.ok) return res.error;
+    lulaReact(reactions.picked());
+    onChange(ministry.slug, res.data);
+    setEditing(false);
+    return null;
+  }
+
   async function handleClear() {
     setClearing(true);
     setError(null);
@@ -66,6 +75,7 @@ export function MinistryCard({ ministry, pick, usedElsewhere, onChange }: Props)
             currentId={pick?.id}
             onSelect={handleSelect}
             onSuggest={handleSuggest}
+            onSelectParliamentarian={handleParliamentarian}
             onCancel={() => setEditing(false)}
           />
         ) : pick ? (

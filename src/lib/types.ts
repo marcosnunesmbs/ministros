@@ -38,6 +38,10 @@ export interface PoliticianDoc {
   uf?: string;
   photoUrl?: string;
   source: PoliticianSource;
+  /** Cargo atual quando importada de dados abertos (ex.: "Deputado(a) federal"). */
+  office?: string;
+  /** Origem nos dados abertos (ex.: "camara:204534", "senado:5672"). */
+  externalRef?: string;
   createdBy?: ObjectId;
   createdAt: Date;
   updatedAt?: Date;
@@ -61,6 +65,7 @@ export interface PoliticianDTO {
   uf?: string;
   photoUrl?: string;
   source: PoliticianSource;
+  office?: string;
 }
 
 export function toPoliticianDTO(p: PoliticianDoc): PoliticianDTO {
@@ -71,5 +76,6 @@ export function toPoliticianDTO(p: PoliticianDoc): PoliticianDTO {
     uf: p.uf,
     photoUrl: p.photoUrl,
     source: p.source,
+    ...(p.office ? { office: p.office } : {}),
   };
 }

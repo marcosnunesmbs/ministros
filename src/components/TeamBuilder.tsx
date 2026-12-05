@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MINISTRIES, MINISTRY_AREAS, MINISTRY_BY_SLUG } from "@/data/ministries";
 import type { PoliticianDTO } from "@/lib/types";
+import { FigureSearch } from "./FigureSearch";
 import { MinistryCard } from "./MinistryCard";
 import { ShareButton } from "./ShareButton";
 import { lulaReact, reactions } from "./lula/events";
@@ -69,6 +70,8 @@ export function TeamBuilder({ initialPicks, sharePath }: Props) {
           <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${pct}%` }} />
         </div>
       </div>
+
+      <FigureSearch picks={picks} usedBy={usedBy} onPicked={(slug, p) => handleChange(slug, p)} />
 
       <div className="space-y-10">
         {MINISTRY_AREAS.map((area) => (

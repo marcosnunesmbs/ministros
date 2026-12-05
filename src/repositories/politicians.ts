@@ -11,12 +11,29 @@ async function politicians() {
 function nameFilter(query: string): Filter<PoliticianDoc> {
   const q = normalizeName(query);
   if (!q) return {};
-  // Casa por início de qualquer palavra do nome (ex.: "alck" encontra "Geraldo Alckmin").
-  return { normalizedName: new RegExp(`(^|\\s)${escapeRegex(q)}`) };
+  // Cada palavra digitada casa com o início de alguma palavra do nome, em qualquer ordem
+  // (ex.: "alck" encontra "Geraldo Alckmin"; "lula silva" encontra "Luiz Inácio Lula da Silva").
+  const lookaheads = q.split(" ").map((t) => `(?=.*(^|\\s)${escapeRegex(t)})`);
+  return { normalizedName: new RegExp(`^${lookaheads.join("")}`) };
 }
 
-export async function searchPoliticians(query: string, limit = 20): Promise<PoliticianDoc[]> {
-  return (await politicians()).find(nameFilter(query)).sort({ normalizedName: 1 }).limit(limit).toArray();
+export async function searchPoliticians(
+  query: string,
+  limit = 20,
+  uf?: string,
+  party?: string,
+): Promise<PoliticianDoc[]> {
+  const filter: Filter<PoliticianDoc> = { ...nameFilter(query), ...(uf ? { uf } : {}), ...(party ? { party } : {}) };
+  return (await politicians()).find(filter).sort({ normalizedName: 1 }).limit(limit).toArray();
+}
+
+/** Quais destes nomes normalizados já existem no catálogo. */
+export async function existingNormalizedNames(names: string[]): Promise<Set<string>> {
+  if (names.length === 0) return new Set();
+  const docs = await (await politicians())
+    .find({ normalizedName: { $in: names } }, { projection: { normalizedName: 1 } })
+    .toArray();
+  return new Set(docs.map((d) => d.normalizedName));
 }
 
 export async function getPoliticianById(id: string): Promise<PoliticianDoc | null> {
@@ -35,6 +52,9 @@ export interface PoliticianFields {
   party?: string;
   uf?: string;
   photoUrl?: string;
+  /** Só na importação de dados abertos (Câmara/Senado). */
+  office?: string;
+  externalRef?: string;
 }
 
 /**
@@ -62,6 +82,8 @@ export async function createOrGetPolitician(
   if (input.party) doc.party = input.party;
   if (input.uf) doc.uf = input.uf;
   if (input.photoUrl) doc.photoUrl = input.photoUrl;
+  if (input.office) doc.office = input.office;
+  if (input.externalRef) doc.externalRef = input.externalRef;
 
   try {
     await col.insertOne(doc);

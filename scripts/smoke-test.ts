@@ -1,7 +1,8 @@
 import "./env";
 import { getClient, getDb } from "../src/lib/db";
+import { getParliamentarian, searchParliament } from "../src/lib/parliament";
 import { createUser, findUserByEmail } from "../src/repositories/users";
-import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, countUsage, getPoliticianById, getPoliticianStats, topMinistryByPolitician } from "../src/repositories/politicians";
+import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, countUsage, getPoliticianById, getPoliticianStats, topMinistryByPolitician, existingNormalizedNames } from "../src/repositories/politicians";
 import { getOrCreateTeam, setPick, getRanking, getTeamByShareId, resolvePicks } from "../src/repositories/teams";
 import { hashPassword, verifyPassword } from "../src/lib/auth";
 import { normalizeName } from "../src/lib/normalize";
@@ -34,6 +35,9 @@ async function run() {
   const had = (await searchPoliticians("alck"))[0];
   assert(had?.name === "Geraldo Alckmin", "busca por prefixo de palavra ('alck')");
   assert((await searchPoliticians("sonia"))[0]?.name === "Sônia Guajajara", "busca ignora acento");
+  assert((await searchPoliticians("alckmin geraldo"))[0]?.name === "Geraldo Alckmin", "busca com palavras fora de ordem");
+  assert((await searchPoliticians("", 50, "BA")).every((p) => p.uf === "BA") && (await searchPoliticians("", 50, "BA")).length > 0, "filtro por UF");
+  assert((await existingNormalizedNames(["geraldo alckmin", "fulano inexistente"])).size === 1, "detecta nomes já no catálogo");
 
   const t1 = await getOrCreateTeam(u1!._id);
   const t1b = await getOrCreateTeam(u1!._id);
@@ -66,6 +70,30 @@ async function run() {
   assert(st.totalTeams >= 2 && st.byMinistry[0]?.slug === "fazenda" && st.teamCount >= st.totalTeams, "estatística da figura (modal)");
   assert((await topMinistryByPolitician([had._id])).get(had._id.toHexString())?.slug === "fazenda", "ministério mais escalado por figura (admin)");
   console.log("times:", r.teamCount);
+
+  // Dados abertos (rede): se a Câmara/Senado estiverem fora do ar, só avisa.
+  const dir = await searchParliament("tabata");
+  if (dir.unavailable.includes("camara")) console.log("pulado - Câmara indisponível");
+  else {
+    const tab = dir.items.find((p) => p.chamber === "camara");
+    assert(tab && tab.party && tab.uf && tab.photoUrl?.startsWith("https://"), "Câmara: busca com partido, UF e foto");
+    const imported = await createOrGetPolitician(
+      { name: tab!.name, party: tab!.party, uf: tab!.uf, photoUrl: tab!.photoUrl, office: tab!.office, externalRef: tab!.ref },
+      u1!._id,
+    );
+    assert(imported.created && imported.politician.externalRef === tab!.ref && imported.politician.office, "importa deputado com cargo e referência");
+    assert((await getParliamentarian(tab!.ref))?.name === tab!.name && !(await getParliamentarian("camara:1")), "acha parlamentar pela referência");
+  }
+  const pt = await searchParliament("", undefined, 1000, "PT");
+  if (!pt.unavailable.length) {
+    assert(pt.items.length > 20 && pt.items.every((p) => p.party === "PT") && pt.items.some((p) => p.chamber === "senado"), "filtro por legenda (Câmara + Senado)");
+    const ptSp = await searchParliament("", "SP", 1000, "PT");
+    assert(ptSp.items.length > 0 && ptSp.items.every((p) => p.party === "PT" && p.uf === "SP"), "legenda + estado combinados");
+  }
+  assert((await searchPoliticians("", 50, "SP", "PT")).every((p) => p.party === "PT" && p.uf === "SP"), "catálogo: legenda + estado");
+  const sen = await searchParliament("", "AP");
+  if (sen.unavailable.includes("senado")) console.log("pulado - Senado indisponível");
+  else assert(sen.items.filter((p) => p.chamber === "senado").length >= 3 && sen.items.every((p) => p.uf === "AP"), "Senado: filtro por UF");
 
   // partidos: só a lista do TSE, gravando a sigla oficial
   const pp = (party: string) => politicianInputSchema.safeParse({ name: "Fulano de Tal", party });

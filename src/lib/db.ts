@@ -36,6 +36,7 @@ export async function ensureIndexes(db: Db): Promise<void> {
   await Promise.all([
     db.collection("users").createIndex({ email: 1 }, { unique: true }),
     db.collection("politicians").createIndex({ normalizedName: 1 }, { unique: true }),
+    db.collection("politicians").createIndex({ externalRef: 1 }, { sparse: true }),
     db.collection("teams").createIndex({ userId: 1 }, { unique: true }),
     db.collection("teams").createIndex({ shareId: 1 }, { unique: true }),
     db.collection("users").createIndex({ createdAt: -1 }),

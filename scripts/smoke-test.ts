@@ -1,6 +1,7 @@
 import "./env";
 import { getClient, getDb } from "../src/lib/db";
-import { getParliamentarian, searchParliament } from "../src/lib/parliament";
+import { allParliamentarians, getParliamentarian, getParliamentStatus, searchParliament } from "../src/lib/parliament";
+import { syncPoliticiansWithParliament } from "../src/repositories/parliamentSync";
 import { createUser, findUserByEmail } from "../src/repositories/users";
 import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, countUsage, getPoliticianById, getPoliticianStats, topMinistryByPolitician, existingNormalizedNames } from "../src/repositories/politicians";
 import { getOrCreateTeam, setPick, getRanking, getTeamByShareId, resolvePicks } from "../src/repositories/teams";
@@ -94,6 +95,42 @@ async function run() {
   const sen = await searchParliament("", "AP");
   if (sen.unavailable.includes("senado")) console.log("pulado - Senado indisponível");
   else assert(sen.items.filter((p) => p.chamber === "senado").length >= 3 && sen.items.every((p) => p.uf === "AP"), "Senado: filtro por UF");
+
+  if (!dir.unavailable.includes("camara") && !sen.unavailable.includes("senado")) {
+    // Cache no MongoDB: as listas ficam salvas e servem mesmo sem rede e com a memória vazia.
+    const st = await getParliamentStatus();
+    assert(st.every((c) => c.count > 50 && c.fetchedAt), "listas salvas no MongoDB");
+    const mem = (globalThis as unknown as { __parliament: Record<string, { items: unknown[]; fetchedAt: number; failedAt?: number }> }).__parliament;
+    for (const c of Object.values(mem)) { c.items = []; c.fetchedAt = 0; c.failedAt = undefined; }
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => { throw new Error("sem rede (teste)"); }) as typeof fetch;
+    try {
+      const offline = await searchParliament("tabata");
+      assert(offline.items.some((p) => p.ref === "camara:204534") && offline.unavailable.length === 0, "busca usa o cache do MongoDB sem rede");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+
+    // Atualização do catálogo pelo admin.
+    const list = await allParliamentarians();
+    const rand = list.find((p) => p.ref.startsWith("senado:") && p.normalizedName === "randolfe rodrigues");
+    const pols = (await getDb()).collection("politicians");
+    if (rand) {
+      await pols.insertOne({ name: rand.name, normalizedName: rand.normalizedName, party: "PSOL", photoUrl: "https://example.com/r.jpg", source: "seed", createdAt: new Date() } as never);
+    }
+    const tabRef = "camara:204534";
+    await pols.updateOne({ externalRef: tabRef }, { $set: { party: "PL", photoUrl: "https://www.camara.leg.br/antiga.jpg" }, $unset: { office: "" } });
+    await pols.insertOne({ name: `Ex Deputado ${tag}`, normalizedName: `ex deputado ${tag}`, office: "Deputado(a) federal", externalRef: "camara:1", source: "user", createdAt: new Date() } as never);
+    const rep = await syncPoliticiansWithParliament(list);
+    const tabDoc = await pols.findOne({ externalRef: tabRef });
+    assert(tabDoc?.party === "PSB" && tabDoc.office && tabDoc.photoUrl?.includes("204534"), "sincroniza partido, cargo e foto oficial");
+    if (rand) {
+      const r = await pols.findOne({ normalizedName: "randolfe rodrigues" });
+      assert(r?.externalRef === rand.ref && r.party === rand.party && r.photoUrl === "https://example.com/r.jpg", "liga pelo nome e preserva foto manual");
+    }
+    assert(!(await pols.findOne({ externalRef: "camara:1" }))?.office && rep.leftOffice >= 1, "remove cargo de quem saiu");
+    assert(rep.updated >= 1 && (!rand || rep.linked >= 1), "relatório da sincronização");
+  }
 
   // partidos: só a lista do TSE, gravando a sigla oficial
   const pp = (party: string) => politicianInputSchema.safeParse({ name: "Fulano de Tal", party });

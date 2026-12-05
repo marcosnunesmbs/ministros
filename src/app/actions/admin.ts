@@ -14,6 +14,8 @@ import {
   deletePolitician,
   updatePolitician,
 } from "@/repositories/politicians";
+import { allParliamentarians, refreshParliament } from "@/lib/parliament";
+import { syncPoliticiansWithParliament } from "@/repositories/parliamentSync";
 
 export type AdminActionResult = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -129,4 +131,35 @@ export async function adminDeleteUserAction(id: string): Promise<AdminActionResu
   await deleteUserCascade(t.user._id);
   revalidateAll();
   return { ok: true, message: "Conta e time excluídos." };
+}
+
+// ---------- Dados abertos (Câmara/Senado) ----------
+
+const CHAMBER_NAME = { camara: "Câmara", senado: "Senado" } as const;
+
+/** Baixa de novo as listas da Câmara e do Senado (salvas no MongoDB) e atualiza o catálogo com elas. */
+export async function adminRefreshParliamentAction(): Promise<AdminActionResult> {
+  if (!(await getAdminSession())) return NOT_ADMIN;
+
+  const refresh = await refreshParliament();
+  const failed = (["camara", "senado"] as const).filter((c) => !refresh[c].ok);
+  if (failed.length === 2) {
+    return { ok: false, error: "Câmara e Senado não responderam agora. Nada foi alterado; tente de novo em alguns minutos." };
+  }
+
+  const report = await syncPoliticiansWithParliament(await allParliamentarians());
+  revalidateAll();
+
+  const lists = (["camara", "senado"] as const)
+    .map((c) => {
+      const r = refresh[c];
+      return r.ok ? `${CHAMBER_NAME[c]}: ${r.count}` : `${CHAMBER_NAME[c]}: falhou (usando a última lista salva)`;
+    })
+    .join(" · ");
+  const parts = [
+    `${report.updated} atualizada(s)`,
+    `${report.linked} ligada(s) pelo nome`,
+    `${report.leftOffice} fora de exercício`,
+  ];
+  return { ok: true, message: `Listas baixadas — ${lists}. Catálogo: ${parts.join(", ")} (de ${report.checked} conferidas).` };
 }

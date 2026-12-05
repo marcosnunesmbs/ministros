@@ -8,6 +8,8 @@ import { countUsage, listPoliticiansForAdmin, topMinistryByPolitician } from "@/
 import { MINISTRIES } from "@/data/ministries";
 import { CreatePoliticianForm } from "@/components/admin/CreatePoliticianForm";
 import { PoliticianRow } from "@/components/admin/PoliticianRow";
+import { ParliamentSyncPanel } from "@/components/admin/ParliamentSyncPanel";
+import { getParliamentStatus } from "@/lib/parliament";
 
 export const metadata: Metadata = pageMetadata({ title: "Admin · Figuras políticas", description: "Painel de administração do catálogo de figuras políticas.", path: "/admin/figuras", noindex: true });
 export const dynamic = "force-dynamic";
@@ -33,7 +35,11 @@ export default async function AdminPoliticiansPage({ searchParams }: { searchPar
 
   const { items, total } = await listPoliticiansForAdmin({ query: q, source, page, pageSize: PAGE_SIZE });
   const ids = items.map((p) => p._id);
-  const [usage, topMinistry] = await Promise.all([countUsage(ids), topMinistryByPolitician(ids)]);
+  const [usage, topMinistry, parliamentStatus] = await Promise.all([
+    countUsage(ids),
+    topMinistryByPolitician(ids),
+    getParliamentStatus(),
+  ]);
   const ministryName = new Map(MINISTRIES.map((m) => [m.slug, m.name]));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -56,6 +62,12 @@ export default async function AdminPoliticiansPage({ searchParams }: { searchPar
 
       <div className="mt-8">
         <CreatePoliticianForm />
+      </div>
+
+      <div className="mt-6">
+        <ParliamentSyncPanel
+          status={parliamentStatus.map((st) => ({ ...st, fetchedAt: st.fetchedAt?.toISOString() ?? null }))}
+        />
       </div>
 
       <form className="mt-8 flex flex-wrap gap-2" action="/admin/figuras">

@@ -47,7 +47,8 @@ npm run dev                          # http://localhost:3000
 
 No topo de `/montar` há o painel **Procurar figuras políticas**: busca por nome, legenda e/ou UF (os filtros se combinam e funcionam sem nome) no catálogo e entre os **deputados federais** ([Câmara](https://dadosabertos.camara.leg.br/swagger/api.html)) e **senadores** ([Senado](https://legis.senado.leg.br/dadosabertos/api-docs/swagger-ui/index.html)) em exercício. Escolhida a figura, a pessoa indica o ministério vago e ela é escalada; quem vem dos dados abertos é cadastrado no catálogo (origem "sugerido") com nome, partido (validado na lista do TSE), UF, foto, cargo e referência (`externalRef`, ex.: `camara:204534`).
 
-- `src/lib/parliament.ts`: baixa as duas listas inteiras (513 + 81) e guarda em memória por 6 h; se uma API cair, usa o cache anterior e o painel avisa. Os dados para cadastrar são buscados de novo no servidor pela referência (o navegador não manda nome/foto).
+- `src/lib/parliament.ts`: baixa as duas listas inteiras (513 + 81) e guarda em cache por 6 h, em memória e na coleção `parliament_cache` do MongoDB (sobrevive a reinícios/deploys e vale para todas as instâncias). Se uma API cair, usa a última lista salva, mesmo vencida; sem nenhuma lista, o painel avisa.
+- **Admin → Figuras políticas → "Atualizar agora"**: baixa as listas na hora e atualiza o catálogo (`src/repositories/parliamentSync.ts`): partido, UF, cargo e foto oficial de quem tem `externalRef`; liga pelo nome exato quem ainda não tinha referência; remove o cargo de quem saiu do exercício. Nome e fotos colocadas à mão não são alterados. Os dados para cadastrar são buscados de novo no servidor pela referência (o navegador não manda nome/foto).
 - O campo de busca de cada card ("Escalar alguém" / "Trocar") também consulta Câmara e Senado a partir de 2 letras; "+ Adicionar" (cadastro manual) fica como última opção.
 - Não precisa de chave nem variável de ambiente.
 

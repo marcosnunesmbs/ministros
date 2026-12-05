@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import Script from "next/script";
 import { Geist, Geist_Mono } from "next/font/google";
 import { getCurrentUser } from "@/lib/currentUser";
 import { isAdminEmail } from "@/lib/admin";
@@ -96,6 +97,8 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             </a>
           </p>
         </footer>
+        {/* VLibras (gov.br): tradução do conteúdo para Libras. O script se inicializa sozinho. */}
+        <Script src="https://vlibras.gov.br/app/vlibras-plugin.js" strategy="afterInteractive" />
       </body>
     </html>
   );

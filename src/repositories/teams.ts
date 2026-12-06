@@ -95,12 +95,13 @@ export interface MinistryRanking {
 
 /** Ranking completo (todas as figuras) de um único ministério. */
 export async function getMinistryRanking(ministrySlug: string): Promise<MinistryRanking | null> {
-  const { byMinistry } = await getRanking(undefined, ministrySlug);
+  const { byMinistry } = await getRanking(null, ministrySlug);
   return byMinistry[0] ?? null;
 }
 
 export async function getRanking(
-  topN: number | undefined = 3,
+  /** `null` = sem limite (todas as figuras). */
+  topN: number | null = 3,
   ministrySlug?: string,
 ): Promise<{ teamCount: number; byMinistry: MinistryRanking[] }> {
   const col = await teams();
@@ -124,7 +125,7 @@ export async function getRanking(
         $project: {
           total: 1,
           distinct: { $size: "$top" },
-          top: topN === undefined ? 1 : { $slice: ["$top", topN] },
+          top: topN === null ? 1 : { $slice: ["$top", topN] },
         },
       },
     ])

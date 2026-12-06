@@ -5,6 +5,7 @@ import { getRanking, type MinistryRanking } from "@/repositories/teams";
 import { CommunityTag, politicianMeta } from "@/components/PoliticianBadge";
 import { PoliticianPhotoButton } from "@/components/PoliticianPhotoButton";
 import { CoachDock } from "@/components/lula/CoachDock";
+import { MinistryRankingButton } from "@/components/MinistryRankingButton";
 
 export const metadata: Metadata = pageMetadata({
   title: "Ranking dos mais escalados",
@@ -87,6 +88,9 @@ export default async function RankingPage() {
                           </ol>
                         ) : (
                           <p className="mt-3 text-sm text-stone-400">Ninguém escalado ainda.</p>
+                        )}
+                        {r && r.distinct > 3 && (
+                          <MinistryRankingButton slug={m.slug} ministryName={m.name} distinct={r.distinct} />
                         )}
                       </div>
                     );

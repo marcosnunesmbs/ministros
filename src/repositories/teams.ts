@@ -88,17 +88,29 @@ export interface RankingEntry {
 export interface MinistryRanking {
   ministrySlug: string;
   total: number;
+  /** Quantas figuras diferentes foram escaladas para o ministério. */
+  distinct: number;
   top: RankingEntry[];
 }
 
-export async function getRanking(topN = 3): Promise<{ teamCount: number; byMinistry: MinistryRanking[] }> {
+/** Ranking completo (todas as figuras) de um único ministério. */
+export async function getMinistryRanking(ministrySlug: string): Promise<MinistryRanking | null> {
+  const { byMinistry } = await getRanking(undefined, ministrySlug);
+  return byMinistry[0] ?? null;
+}
+
+export async function getRanking(
+  topN: number | undefined = 3,
+  ministrySlug?: string,
+): Promise<{ teamCount: number; byMinistry: MinistryRanking[] }> {
   const col = await teams();
   const teamCount = await col.countDocuments({});
 
   const rows = await col
-    .aggregate<{ _id: string; total: number; top: { pol: ObjectId; count: number }[] }>([
+    .aggregate<{ _id: string; total: number; distinct: number; top: { pol: ObjectId; count: number }[] }>([
       { $project: { p: { $objectToArray: "$picks" } } },
       { $unwind: "$p" },
+      ...(ministrySlug ? [{ $match: { "p.k": ministrySlug } }] : []),
       { $group: { _id: { m: "$p.k", pol: "$p.v" }, count: { $sum: 1 } } },
       { $sort: { count: -1, "_id.pol": 1 } },
       {
@@ -108,7 +120,13 @@ export async function getRanking(topN = 3): Promise<{ teamCount: number; byMinis
           top: { $push: { pol: "$_id.pol", count: "$count" } },
         },
       },
-      { $project: { total: 1, top: { $slice: ["$top", topN] } } },
+      {
+        $project: {
+          total: 1,
+          distinct: { $size: "$top" },
+          top: topN === undefined ? 1 : { $slice: ["$top", topN] },
+        },
+      },
     ])
     .toArray();
 
@@ -117,6 +135,7 @@ export async function getRanking(topN = 3): Promise<{ teamCount: number; byMinis
   const byMinistry: MinistryRanking[] = rows.map((r) => ({
     ministrySlug: r._id,
     total: r.total,
+    distinct: r.distinct,
     top: r.top
       .map((t) => ({ politician: politicianMap.get(t.pol.toHexString()), count: t.count }))
       .filter((e): e is RankingEntry => !!e.politician),

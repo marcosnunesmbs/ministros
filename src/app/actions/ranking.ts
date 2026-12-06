@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { MINISTRIES } from "@/data/ministries";
 import { rateLimit } from "@/lib/rateLimit";
 import { toPoliticianDTO, type PoliticianDTO } from "@/lib/types";
-import { getMinistryRanking } from "@/repositories/teams";
+import { getMinistryRanking, getRanking } from "@/repositories/teams";
 
 export interface MinistryRankingFull {
   total: number;
@@ -32,4 +32,15 @@ export async function getMinistryRankingAction(
       entries: (r?.top ?? []).map((e) => ({ politician: toPoliticianDTO(e.politician), count: e.count })),
     },
   };
+}
+
+/** Os 3 mais escalados de um ministério — sugestões iniciais do seletor ao escalar alguém. */
+export async function getMinistryTopPicksAction(slug: string): Promise<PoliticianDTO[]> {
+  if (typeof slug !== "string" || !SLUGS.has(slug)) return [];
+
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  if (!rateLimit(`ranking-top:${ip}`, 120, 60_000)) return [];
+
+  const { byMinistry } = await getRanking(3, slug);
+  return (byMinistry[0]?.top ?? []).map((e) => toPoliticianDTO(e.politician));
 }

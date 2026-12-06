@@ -71,6 +71,7 @@ export function MinistryCard({ ministry, pick, usedElsewhere, onChange }: Props)
       <div className="mt-3">
         {editing ? (
           <PoliticianPicker
+            ministrySlug={ministry.slug}
             usedElsewhere={usedElsewhere}
             currentId={pick?.id}
             onSelect={handleSelect}

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { searchDirectoryAction, searchPoliticiansAction, type DirectoryCandidate } from "@/app/actions/team";
+import { getMinistryTopPicksAction } from "@/app/actions/ranking";
 import { UFS } from "@/data/ufs";
 import { findParty } from "@/data/parties";
 import { PartySelect } from "./PartySelect";
@@ -10,6 +11,8 @@ import type { PoliticianDTO } from "@/lib/types";
 import { Avatar, CommunityTag, politicianMeta } from "./PoliticianBadge";
 
 interface Props {
+  /** Ministério sendo escalado — usado para sugerir primeiro os mais escalados nele. */
+  ministrySlug: string;
   /** politicianId -> nome do ministério onde já está escalado (exceto o atual) */
   usedElsewhere: Record<string, string>;
   currentId?: string;
@@ -23,7 +26,7 @@ interface Props {
 const CHAMBER_LABEL = { camara: "Câmara", senado: "Senado" } as const;
 
 
-export function PoliticianPicker({ usedElsewhere, currentId, onSelect, onSuggest, onSelectParliamentarian, onCancel }: Props) {
+export function PoliticianPicker({ ministrySlug, usedElsewhere, currentId, onSelect, onSuggest, onSelectParliamentarian, onCancel }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<PoliticianDTO[]>([]);
   const [external, setExternal] = useState<DirectoryCandidate[]>([]);
@@ -38,9 +41,21 @@ export function PoliticianPicker({ usedElsewhere, currentId, onSelect, onSuggest
   const reqId = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const [topPicks, setTopPicks] = useState<PoliticianDTO[]>([]);
+
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    getMinistryTopPicksAction(ministrySlug)
+      .then((r) => alive && setTopPicks(r))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [ministrySlug]);
 
   useEffect(() => {
     const id = ++reqId.current;
@@ -72,6 +87,12 @@ export function PoliticianPicker({ usedElsewhere, currentId, onSelect, onSuggest
   const exactMatch = [...results, ...external].some((r) => normalizeName(r.name) === normalizeName(trimmed));
   const partyQuery = findParty(trimmed);
   const canSuggest = trimmed.length >= 3 && !exactMatch && !partyQuery && !loading;
+
+  // Com a busca vazia, os mais escalados neste ministério vêm primeiro, e saem da lista geral para não repetir.
+  const showTop = trimmed === "" && topPicks.length > 0;
+  const topIds = new Set(showTop ? topPicks.map((p) => p.id) : []);
+  const rest = results.filter((p) => !topIds.has(p.id));
+  const ordered = showTop ? [...topPicks, ...rest] : results;
 
   async function pick(p: PoliticianDTO) {
     if (busy || usedElsewhere[p.id]) return;
@@ -115,6 +136,32 @@ export function PoliticianPicker({ usedElsewhere, currentId, onSelect, onSuggest
     });
     setBusy(false);
     if (err) setError(err);
+  }
+
+  function renderRow(p: PoliticianDTO) {
+    const usedIn = usedElsewhere[p.id];
+    const selected = p.id === currentId;
+    return (
+      <li key={p.id}>
+        <button
+          type="button"
+          disabled={!!usedIn || busy}
+          onClick={() => pick(p)}
+          className={`flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent ${selected ? "bg-emerald-50" : ""}`}
+        >
+          <Avatar name={p.name} photoUrl={p.photoUrl} size="sm" />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-1.5">
+              <span className="truncate font-medium">{p.name}</span>
+              {p.source === "user" && <CommunityTag />}
+            </span>
+            <span className="block truncate text-xs text-stone-500">
+              {usedIn ? `Já escalado em ${usedIn}` : politicianMeta(p) || " "}
+            </span>
+          </span>
+        </button>
+      </li>
+    );
   }
 
   if (suggesting) {
@@ -190,7 +237,7 @@ export function PoliticianPicker({ usedElsewhere, currentId, onSelect, onSuggest
             if (e.key === "Escape") onCancel();
             if (e.key === "Enter") {
               e.preventDefault();
-              const first = results.find((r) => !usedElsewhere[r.id]);
+              const first = ordered.find((r) => !usedElsewhere[r.id]);
               if (first) pick(first);
               else if (external[0]) pickExternal(external[0]);
               else if (canSuggest) openSuggest();
@@ -208,42 +255,29 @@ export function PoliticianPicker({ usedElsewhere, currentId, onSelect, onSuggest
       {error && <p className="text-xs text-red-600">{error}</p>}
 
       <ul className="max-h-60 overflow-y-auto rounded-md border border-stone-200 bg-white text-sm" role="listbox">
-        {loading && results.length === 0 && <li className="px-3 py-2 text-stone-500">Buscando…</li>}
+        {showTop && (
+          <li className="bg-amber-50 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-amber-800">
+            Mais escalados aqui
+          </li>
+        )}
+        {showTop && topPicks.map((p) => renderRow(p))}
+        {showTop && rest.length > 0 && (
+          <li className="border-t border-stone-100 bg-stone-50 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-stone-500">
+            Outros nomes
+          </li>
+        )}
+        {loading && ordered.length === 0 && <li className="px-3 py-2 text-stone-500">Buscando…</li>}
         {partyQuery && !loading && (results.length > 0 || external.length > 0) && (
           <li className="bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800">
             Filtrando pela legenda <strong>{partyQuery.sigla}</strong> — {partyQuery.nome}
           </li>
         )}
-        {!loading && results.length === 0 && external.length === 0 && (
+        {!loading && ordered.length === 0 && external.length === 0 && (
           <li className="px-3 py-2 text-stone-500">
             {partyQuery ? `Ninguém da legenda ${partyQuery.sigla} encontrado.` : "Ninguém encontrado com esse nome."}
           </li>
         )}
-        {results.map((p) => {
-          const usedIn = usedElsewhere[p.id];
-          const selected = p.id === currentId;
-          return (
-            <li key={p.id}>
-              <button
-                type="button"
-                disabled={!!usedIn || busy}
-                onClick={() => pick(p)}
-                className={`flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent ${selected ? "bg-emerald-50" : ""}`}
-              >
-                <Avatar name={p.name} photoUrl={p.photoUrl} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="truncate font-medium">{p.name}</span>
-                    {p.source === "user" && <CommunityTag />}
-                  </span>
-                  <span className="block truncate text-xs text-stone-500">
-                    {usedIn ? `Já escalado em ${usedIn}` : politicianMeta(p) || " "}
-                  </span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {(showTop ? rest : results).map((p) => renderRow(p))}
         {external.length > 0 && (
           <li className="border-t border-stone-100 bg-stone-50 px-3 py-1 text-[11px] font-medium uppercase tracking-wide text-stone-500">
             Na Câmara e no Senado

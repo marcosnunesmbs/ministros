@@ -60,7 +60,8 @@ function MinistryRankingModal({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // O modal da figura abre dentro deste; o "close" dele propaga até aqui no React — ignora.
+      onClose={(e) => e.target === e.currentTarget && onClose()}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       aria-labelledby={`ranking-modal-${slug}`}
       className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 text-stone-900 shadow-2xl backdrop:bg-stone-900/50"

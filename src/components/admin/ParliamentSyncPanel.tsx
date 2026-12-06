@@ -52,7 +52,7 @@ export function ParliamentSyncPanel({ status }: Props) {
         </button>
       </div>
 
-      <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+      <dl className="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
         {status.map((s) => (
           <div key={s.chamber} className="rounded-lg bg-stone-50 px-3 py-2">
             <dt className="text-stone-500">{NAME[s.chamber]}</dt>

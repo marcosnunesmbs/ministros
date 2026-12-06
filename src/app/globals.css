@@ -5,9 +5,19 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Nunca rolar na horizontal: "clip" corta o que vazar sem criar contêiner de rolagem
+   (diferente de "hidden", não quebra os elementos sticky). */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background: #f7f5f0;
   color: #1c1917;
+  /* Palavras/nomes longos sem espaço quebram em vez de alargar a página. */
+  overflow-wrap: break-word;
 }
 
 /* Balão de fala do Lula técnico */

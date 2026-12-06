@@ -47,7 +47,7 @@ export default async function AdminDashboardPage() {
         <StatTile label="Figuras no catálogo" value={s.politicians.total} hint={`+${fmt(s.politicians.suggested30d)} sugeridas em 30 dias`} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <Panel title="Cadastros por dia" subtitle={`Últimos 30 dias · ${fmt(signups30)} no total`} className="lg:col-span-2">
           <ColumnChart
             tableCaption="Cadastros por dia nos últimos 30 dias"
@@ -76,7 +76,7 @@ export default async function AdminDashboardPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Mais escalados" subtitle="Figuras políticas presentes em mais times (qualquer ministério)">
           <BarList
             empty="Ninguém escalado ainda."
@@ -96,7 +96,7 @@ export default async function AdminDashboardPage() {
         </Panel>
 
         <Panel title="Ministérios" subtitle={`Times com alguém escalado em cada pasta · ${filled.length} de ${full} com escolhas`}>
-          <div className="grid gap-6 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
             <div>
               <h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-stone-500">Mais preenchidos</h3>
               <BarList
@@ -123,7 +123,7 @@ export default async function AdminDashboardPage() {
         </Panel>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel title="Catálogo por origem" subtitle={`${fmt(s.politicians.total)} figuras políticas`}>
           <BarList
             rows={(["seed", "admin", "user"] as const).map((k) => ({

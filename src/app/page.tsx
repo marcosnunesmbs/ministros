@@ -49,7 +49,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
           Sua conta foi excluída, junto com seu time e seus dados. Obrigado por ter participado!
         </p>
       )}
-      <section className="grid items-center gap-6 py-16 sm:py-24 lg:grid-cols-[3fr_1fr] lg:gap-0">
+      <section className="grid grid-cols-1 items-center gap-6 py-16 sm:py-24 lg:grid-cols-[3fr_1fr] lg:gap-0">
         <div>
           <p className="text-sm font-medium uppercase tracking-widest text-emerald-700">Escalação ministerial</p>
           <h1 className="mt-3 text-4xl sm:text-5xl font-bold tracking-tight text-balance">
@@ -78,7 +78,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
         <LulaCoach autoplay className="mx-auto h-64 w-48 sm:h-80 sm:w-60 lg:mx-0 lg:-ml-36 lg:justify-self-start" />
       </section>
 
-      <ol className="grid gap-3 pb-16 sm:grid-cols-3">
+      <ol className="grid grid-cols-1 gap-3 pb-16 sm:grid-cols-3">
         {[
           ["Crie sua conta", "Só e-mail e senha."],
           ["Escale cada ministério", "Busque no catálogo ou sugira um nome novo."],

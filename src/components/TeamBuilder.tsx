@@ -77,7 +77,7 @@ export function TeamBuilder({ initialPicks, sharePath }: Props) {
         {MINISTRY_AREAS.map((area) => (
           <section key={area}>
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-widest text-emerald-800">{area}</h2>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {MINISTRIES.filter((m) => m.area === area).map((m) => (
                 <MinistryCard
                   key={m.slug}

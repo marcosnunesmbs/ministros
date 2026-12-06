@@ -27,7 +27,7 @@ export function PoliticianFields({ defaults = {} }: { defaults?: PoliticianField
       <div className="pt-5">
         <Avatar name={name || "?"} photoUrl={validPhoto} size="lg" />
       </div>
-      <div className="grid flex-1 gap-2 sm:grid-cols-[1.4fr_1.4fr_5rem]">
+      <div className="grid grid-cols-1 flex-1 gap-2 sm:grid-cols-[1.4fr_1.4fr_5rem]">
         <label className="text-xs font-medium text-stone-600">
           Nome *
           <input

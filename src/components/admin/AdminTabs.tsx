@@ -7,6 +7,8 @@ const TABS = [
   { href: "/admin", label: "Painel" },
   { href: "/admin/usuarios", label: "Usuários" },
   { href: "/admin/figuras", label: "Figuras políticas" },
+  // Prévia de e-mails só existe em desenvolvimento (a página dá 404 em produção).
+  ...(process.env.NODE_ENV === "development" ? [{ href: "/admin/emails", label: "E-mails (dev)" }] : []),
 ];
 
 export function AdminTabs() {

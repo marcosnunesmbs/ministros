@@ -1,7 +1,7 @@
 export const THEME_STORAGE_KEY = "theme";
 
 /**
- * Roda no <head> antes da pintura: aplica o tema salvo (ou o do sistema) para não piscar claro.
- * Mantido como string porque é injetado inline pelo layout.
+ * Roda no <head> antes da pintura: o padrão é o tema claro; só aplica o escuro se a pessoa
+ * escolheu no botão (salvo neste navegador). Mantido como string porque é injetado inline pelo layout.
  */
-export const themeInitScript = `(function(){try{var t=localStorage.getItem("${THEME_STORAGE_KEY}");var d=t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches;document.documentElement.classList.toggle("dark",d)}catch(e){}})();`;
+export const themeInitScript = `(function(){try{document.documentElement.classList.toggle("dark",localStorage.getItem("${THEME_STORAGE_KEY}")==="dark")}catch(e){}})();`;

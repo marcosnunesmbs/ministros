@@ -56,7 +56,7 @@ export function TeamBuilder({ initialPicks, sharePath }: Props) {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <div className="sticky top-14 z-20 -mx-4 mb-8 border-b border-stone-200 bg-[#f7f5f0]/95 px-4 py-4 backdrop-blur">
+      <div className="sticky top-14 z-20 -mx-4 mb-8 border-b border-stone-200 bg-(--app-bg)/95 px-4 py-4 backdrop-blur">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Meu time</h1>

@@ -10,6 +10,8 @@ import { Logo } from "@/components/Logo";
 import { SiteNav } from "@/components/SiteNav";
 import { FieldBackdrop } from "@/components/FieldBackdrop";
 import { SiteFooter } from "@/components/SiteFooter";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -46,14 +48,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export const viewport: Viewport = {
   themeColor: BRAND.green,
-  colorScheme: "light",
+  colorScheme: "light dark",
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const { user } = await getCurrentUser();
 
   return (
-    <html lang="pt-BR">
+    // suppressHydrationWarning: o script abaixo pode pôr a classe "dark" antes da hidratação.
+    <html lang="pt-BR" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+      </head>
       <body suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} font-sans antialiased min-h-screen flex flex-col`}>
         <header className="border-b border-stone-200 bg-white/80 backdrop-blur sticky top-0 z-30">
           <div className="relative mx-auto max-w-6xl px-4 h-14 flex items-center justify-between gap-4">
@@ -61,18 +67,21 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               <Logo size={28} />
               <span className="truncate">Time de Ministros</span>
             </Link>
-            <SiteNav
-              user={
-                user
-                  ? {
-                      label: user.name ? user.name.split(" ")[0] : "Minha conta",
-                      email: user.email,
-                      isAdmin: isAdminEmail(user.email),
-                      termsPending: user.termsPending,
-                    }
-                  : null
-              }
-            />
+            <div className="flex items-center gap-1">
+              <ThemeToggle />
+              <SiteNav
+                user={
+                  user
+                    ? {
+                        label: user.name ? user.name.split(" ")[0] : "Minha conta",
+                        email: user.email,
+                        isAdmin: isAdminEmail(user.email),
+                        termsPending: user.termsPending,
+                      }
+                    : null
+                }
+              />
+            </div>
           </div>
         </header>
         <FieldBackdrop />

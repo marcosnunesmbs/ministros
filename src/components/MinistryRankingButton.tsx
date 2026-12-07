@@ -64,7 +64,7 @@ function MinistryRankingModal({
       onClose={(e) => e.target === e.currentTarget && onClose()}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       aria-labelledby={`ranking-modal-${slug}`}
-      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 text-stone-900 shadow-2xl backdrop:bg-stone-900/50"
+      className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-white p-0 text-stone-900 shadow-2xl backdrop:bg-black/60"
     >
       <div className="relative flex max-h-[85vh] flex-col p-6">
         <button

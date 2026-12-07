@@ -54,13 +54,17 @@ export async function updateUserPassword(id: ObjectId, passwordHash: string): Pr
   return now;
 }
 
+export async function markWelcomeEmailSent(id: ObjectId): Promise<void> {
+  await (await users()).updateOne({ _id: id }, { $set: { welcomeEmailSentAt: new Date() } });
+}
+
 export async function touchLastLogin(id: ObjectId): Promise<void> {
   await (await users()).updateOne({ _id: id }, { $set: { lastLoginAt: new Date() } });
 }
 
 // ---------- Admin ----------
 
-export type UserFilter = "todos" | "ativos" | "bloqueados" | "sem-time";
+export type UserFilter = "todos" | "ativos" | "bloqueados" | "sem-time" | "sem-boas-vindas";
 
 export interface AdminUserRow {
   _id: ObjectId;
@@ -69,6 +73,7 @@ export interface AdminUserRow {
   createdAt: Date;
   lastLoginAt?: Date;
   blockedAt?: Date;
+  welcomeEmailSentAt?: Date;
   picks: number;
   shareId?: string;
 }
@@ -91,6 +96,7 @@ export async function listUsersForAdmin({
     ? { $or: [{ email: { $regex: escaped, $options: "i" } }, { name: { $regex: escaped, $options: "i" } }] }
     : {};
   if (filter === "bloqueados") match.blockedAt = { $exists: true };
+  if (filter === "sem-boas-vindas") match.welcomeEmailSentAt = { $exists: false };
   if (filter === "ativos") match.lastLoginAt = { $gte: new Date(Date.now() - 7 * 24 * 3600 * 1000) };
 
   const pipeline: object[] = [
@@ -114,7 +120,7 @@ export async function listUsersForAdmin({
             { $sort: { createdAt: -1 } },
             { $skip: (Math.max(page, 1) - 1) * pageSize },
             { $limit: pageSize },
-            { $project: { email: 1, name: 1, createdAt: 1, lastLoginAt: 1, blockedAt: 1, picks: 1, shareId: 1 } },
+            { $project: { email: 1, name: 1, createdAt: 1, lastLoginAt: 1, blockedAt: 1, welcomeEmailSentAt: 1, picks: 1, shareId: 1 } },
           ],
           total: [{ $count: "n" }],
         },

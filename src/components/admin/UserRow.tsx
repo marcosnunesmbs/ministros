@@ -5,6 +5,7 @@ import {
   adminDeleteUserAction,
   adminRevokeSessionsAction,
   adminSendPasswordResetAction,
+  adminSendWelcomeEmailAction,
   adminSetUserBlockedAction,
   type AdminActionResult,
 } from "@/app/actions/admin";
@@ -16,6 +17,8 @@ export interface UserRowData {
   createdAt: string;
   lastLoginAt?: string;
   blocked: boolean;
+  /** Já recebeu o e-mail de boas-vindas. */
+  welcomeSent: boolean;
   picks: number;
   shareId?: string;
   isAdmin: boolean;
@@ -27,12 +30,14 @@ export function UserRow({ user: u, totalMinistries }: { user: UserRowData; total
   const [feedback, setFeedback] = useState<AdminActionResult | null>(null);
   const [pending, startTransition] = useTransition();
   const locked = u.isAdmin || u.isSelf;
+  const [welcomeSent, setWelcomeSent] = useState(u.welcomeSent);
 
-  function run(action: () => Promise<AdminActionResult>) {
+  function run(action: () => Promise<AdminActionResult>, onOk?: () => void) {
     setFeedback(null);
     startTransition(async () => {
       const res = await action();
       setFeedback(res);
+      if (res.ok) onOk?.();
       setConfirm(null);
     });
   }
@@ -48,6 +53,21 @@ export function UserRow({ user: u, totalMinistries }: { user: UserRowData; total
             {u.isAdmin && <Badge cls="bg-emerald-100 text-emerald-800">admin</Badge>}
             {u.isSelf && <Badge cls="bg-stone-100 text-stone-600">você</Badge>}
             {u.blocked && <Badge cls="bg-red-100 text-red-700">bloqueado</Badge>}
+            {!welcomeSent && (
+              <>
+                <Badge cls="bg-amber-100 text-amber-800">sem boas-vindas</Badge>
+                {!u.blocked && (
+                  <button
+                    disabled={pending}
+                    onClick={() => run(() => adminSendWelcomeEmailAction(u.id), () => setWelcomeSent(true))}
+                    title="Envia agora o e-mail de boas-vindas para esta pessoa"
+                    className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    {pending ? "Enviando…" : "Enviar boas-vindas"}
+                  </button>
+                )}
+              </>
+            )}
           </p>
           <p className="truncate text-sm text-stone-600">{u.email}</p>
           <p className="mt-0.5 text-xs text-stone-500">

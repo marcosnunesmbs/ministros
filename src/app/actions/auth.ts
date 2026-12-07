@@ -3,6 +3,9 @@
 import { TERMS_VERSION } from "@/lib/legal";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { getAppUrl } from "@/lib/url";
+import { deliverWelcomeEmail } from "@/lib/welcome";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { rateLimit } from "@/lib/rateLimit";
 import { TURNSTILE_FIELD, verifyTurnstile } from "@/lib/turnstile";
@@ -63,6 +66,22 @@ export async function signupAction(_prev: AuthFormState, formData: FormData): Pr
 
   await touchLastLogin(user._id);
   await createSession({ userId: user._id.toHexString(), email: user.email });
+
+  // Boas-vindas depois da resposta, para não atrasar o cadastro. Se falhar, o admin vê e reenvia.
+  const appUrl = await getAppUrl().catch((err) => {
+    console.error("[email] boas-vindas não enviado:", err);
+    return null;
+  });
+  if (appUrl) {
+    after(async () => {
+      try {
+        await deliverWelcomeEmail(user, appUrl);
+      } catch (err) {
+        console.error("[email] falha no e-mail de boas-vindas:", err);
+      }
+    });
+  }
+
   redirect("/montar");
 }
 

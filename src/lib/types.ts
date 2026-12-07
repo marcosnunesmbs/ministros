@@ -16,6 +16,8 @@ export interface UserDoc {
   /** Quando aceitou os Termos de uso e a Política de privacidade, e qual versão (ver src/lib/legal.ts). */
   termsAcceptedAt?: Date;
   termsVersion?: string;
+  /** Quando o e-mail de boas-vindas foi enviado (ausente = ainda não recebeu). */
+  welcomeEmailSentAt?: Date;
   createdAt: Date;
   updatedAt?: Date;
 }

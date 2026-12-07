@@ -20,6 +20,7 @@ const FILTERS: { value: UserFilter; label: string }[] = [
   { value: "ativos", label: "Ativos nos últimos 7 dias" },
   { value: "sem-time", label: "Sem time" },
   { value: "bloqueados", label: "Bloqueados" },
+  { value: "sem-boas-vindas", label: "Sem e-mail de boas-vindas" },
 ];
 
 const fmtDate = (d?: Date) =>
@@ -92,6 +93,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
               createdAt: fmtDate(u.createdAt)!,
               lastLoginAt: fmtDate(u.lastLoginAt),
               blocked: !!u.blockedAt,
+              welcomeSent: !!u.welcomeEmailSentAt,
               picks: u.picks,
               shareId: u.shareId,
               isAdmin: isAdminEmail(u.email),

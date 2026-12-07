@@ -1,9 +1,7 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
+import { MIDCAST } from "@/lib/brand";
 
-const MIDCAST_URL = "https://www.midcast.com.br/";
-const MIDCAST_LOGO =
-  "https://image.simplecastcdn.com/images/b62e2e1c-b30a-414b-9d0c-f7b242d23213/244f58f2-135e-441c-9ffd-a40f67fa3013/640x640/1.jpg";
 
 const stroke = {
   fill: "none",
@@ -16,7 +14,7 @@ const stroke = {
 const MIDCAST_LINKS = [
   {
     label: "Spotify",
-    href: "https://open.spotify.com/show/47Mek0zIIrjMv5Emc6wb6G",
+    href: MIDCAST.links.spotify,
     icon: (
       <g {...stroke}>
         <circle cx="12" cy="12" r="10" />
@@ -26,7 +24,7 @@ const MIDCAST_LINKS = [
   },
   {
     label: "Instagram",
-    href: "https://instagram.com/podcastmid",
+    href: MIDCAST.links.instagram,
     icon: (
       <g {...stroke}>
         <rect x="2.5" y="2.5" width="19" height="19" rx="5" />
@@ -37,7 +35,7 @@ const MIDCAST_LINKS = [
   },
   {
     label: "Bluesky",
-    href: "https://bsky.app/profile/midcast.com.br",
+    href: MIDCAST.links.bluesky,
     icon: (
       <path
         fill="currentColor"
@@ -47,7 +45,7 @@ const MIDCAST_LINKS = [
   },
   {
     label: "Feed RSS",
-    href: "https://feeds.simplecast.com/kfPT8_s8",
+    href: MIDCAST.links.rss,
     icon: (
       <g {...stroke}>
         <path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16" />
@@ -78,14 +76,14 @@ export function SiteFooter() {
           <div className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm sm:min-w-72">
             <p className="text-xs font-medium uppercase tracking-widest text-emerald-700">Idealizado por</p>
             <a
-              href={MIDCAST_URL}
+              href={MIDCAST.url}
               target="_blank"
               rel="noopener noreferrer"
               className="mt-2 inline-flex items-center gap-3 text-lg font-bold tracking-tight hover:text-emerald-700"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- logo externa (CDN do Simplecast) */}
               <img
-                src={MIDCAST_LOGO}
+                src={MIDCAST.logo}
                 alt=""
                 width={44}
                 height={44}

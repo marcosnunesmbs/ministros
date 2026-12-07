@@ -6,6 +6,7 @@ import { getAdminSession, isAdminEmail } from "@/lib/admin";
 import type { UserDoc } from "@/lib/types";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { getAppUrl } from "@/lib/url";
+import { deliverWelcomeEmail } from "@/lib/welcome";
 import { RESET_TOKEN_TTL_MINUTES, createPasswordResetToken } from "@/repositories/passwordResets";
 import { deleteUserCascade, getUserById, revokeUserSessions, setUserBlocked } from "@/repositories/users";
 import { objectIdSchema, politicianInputSchema } from "@/lib/validation";
@@ -123,6 +124,21 @@ export async function adminSendPasswordResetAction(id: string): Promise<AdminAct
     resetId: resetId.toHexString(),
   });
   return sent ? { ok: true, message: `Link de nova senha enviado para ${t.user.email}.` } : { ok: false, error: "Não foi possível enviar o e-mail." };
+}
+
+/** Envia o e-mail de boas-vindas para quem ainda não recebeu (ex.: contas criadas antes dele existir). */
+export async function adminSendWelcomeEmailAction(id: string): Promise<AdminActionResult> {
+  if (!(await getAdminSession())) return NOT_ADMIN;
+  if (!objectIdSchema.safeParse(id).success) return { ok: false, error: "ID inválido." };
+  const user = await getUserById(new ObjectId(id));
+  if (!user) return { ok: false, error: "Usuário não encontrado." };
+  if (user.blockedAt) return { ok: false, error: "Conta bloqueada: desbloqueie antes de enviar." };
+  if (user.welcomeEmailSentAt) return { ok: false, error: "Essa pessoa já recebeu o e-mail de boas-vindas." };
+
+  const sent = await deliverWelcomeEmail(user, await getAppUrl());
+  if (!sent) return { ok: false, error: "Não foi possível enviar o e-mail." };
+  revalidatePath("/admin/usuarios");
+  return { ok: true, message: `Boas-vindas enviado para ${user.email}.` };
 }
 
 export async function adminDeleteUserAction(id: string): Promise<AdminActionResult> {

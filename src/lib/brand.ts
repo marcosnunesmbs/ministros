@@ -18,6 +18,19 @@ export const SITE_KEYWORDS = [
 ];
 export const SITE_AUTHOR = { name: "mnunes", url: "https://mnunes.xyz/" };
 
+/** Idealizadores do projeto: usado no rodapé do site e dos e-mails. */
+export const MIDCAST = {
+  name: "Midcast",
+  url: "https://www.midcast.com.br/",
+  logo: "https://image.simplecastcdn.com/images/b62e2e1c-b30a-414b-9d0c-f7b242d23213/244f58f2-135e-441c-9ffd-a40f67fa3013/640x640/1.jpg",
+  links: {
+    spotify: "https://open.spotify.com/show/47Mek0zIIrjMv5Emc6wb6G",
+    instagram: "https://instagram.com/podcastmid",
+    bluesky: "https://bsky.app/profile/midcast.com.br",
+    rss: "https://feeds.simplecast.com/kfPT8_s8",
+  },
+} as const;
+
 export const BRAND = {
   green: "#047857", // emerald-700
   greenDark: "#064e3b", // emerald-900

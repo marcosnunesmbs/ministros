@@ -233,3 +233,41 @@ export async function topMinistryByPolitician(ids: ObjectId[]): Promise<Map<stri
     .toArray();
   return new Map(rows.map((r) => [r._id.toHexString(), { slug: r.slug, count: r.count }]));
 }
+
+export interface PoliticianRankingEntry {
+  politician: PoliticianDoc;
+  /** Em quantos times a figura foi escalada (uma vez por time, no máximo). */
+  total: number;
+  /** Ministérios em que foi escalada, do mais escolhido para o menos. */
+  byMinistry: { slug: string; count: number }[];
+}
+
+/**
+ * Ranking por figura: todas as figuras do catálogo (inclusive sem votos), com o total de times
+ * que a escalaram e a distribuição por ministério. Ordena por total e, no empate, por nome.
+ */
+export async function getPoliticianRanking(): Promise<{ teamCount: number; entries: PoliticianRankingEntry[] }> {
+  const db = await getDb();
+  const teamsCol = db.collection<TeamDoc>("teams");
+  const [teamCount, rows, all] = await Promise.all([
+    teamsCol.countDocuments({}),
+    teamsCol
+      .aggregate<{ _id: ObjectId; total: number; byMinistry: { slug: string; count: number }[] }>([
+        { $project: { p: { $objectToArray: "$picks" } } },
+        { $unwind: "$p" },
+        { $group: { _id: { pol: "$p.v", m: "$p.k" }, count: { $sum: 1 } } },
+        { $sort: { count: -1, "_id.m": 1 } },
+        { $group: { _id: "$_id.pol", total: { $sum: "$count" }, byMinistry: { $push: { slug: "$_id.m", count: "$count" } } } },
+      ])
+      .toArray(),
+    (await politicians()).find({}).toArray(),
+  ]);
+
+  const votes = new Map(rows.map((r) => [r._id.toHexString(), r]));
+  const entries = all.map((politician) => {
+    const v = votes.get(politician._id.toHexString());
+    return { politician, total: v?.total ?? 0, byMinistry: v?.byMinistry ?? [] };
+  });
+  entries.sort((a, b) => b.total - a.total || a.politician.name.localeCompare(b.politician.name, "pt-BR"));
+  return { teamCount, entries };
+}

@@ -6,6 +6,7 @@ import { CommunityTag, politicianMeta } from "@/components/PoliticianBadge";
 import { PoliticianPhotoButton } from "@/components/PoliticianPhotoButton";
 import { CoachDock } from "@/components/lula/CoachDock";
 import { MinistryRankingButton } from "@/components/MinistryRankingButton";
+import { RankingTabs } from "@/components/RankingTabs";
 
 export const metadata: Metadata = pageMetadata({
   title: "Ranking dos mais escalados",
@@ -30,6 +31,7 @@ export default async function RankingPage() {
           <p className="mt-1 text-stone-600">
             Com base em {teamCount} {teamCount === 1 ? "time montado" : "times montados"}.
           </p>
+          <RankingTabs active="ministerios" />
 
           <div className="mt-10 space-y-10">
             {MINISTRY_AREAS.map((area) => (

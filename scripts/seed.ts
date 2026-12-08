@@ -26,7 +26,15 @@ async function main() {
     );
   }
 
-  const ops = (seed as SeedEntry[]).map((p) => {
+  // Nomes que o admin já mesclou em outra figura (guardados em `aliases`) não voltam a ser criados.
+  const merged = new Set(
+    (await col.find({ aliases: { $exists: true } }, { projection: { aliases: 1 } }).toArray()).flatMap(
+      (d) => (d.aliases as string[] | undefined) ?? [],
+    ),
+  );
+  const entries = (seed as SeedEntry[]).filter((p) => !merged.has(normalizeName(p.name)));
+
+  const ops = entries.map((p) => {
     const set: Record<string, unknown> = { name: cleanDisplayName(p.name), source: "seed" };
     if (p.party) set.party = findParty(p.party)!.sigla;
     if (p.uf) set.uf = p.uf;

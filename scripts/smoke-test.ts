@@ -5,7 +5,9 @@ import { syncPoliticiansWithParliament } from "../src/repositories/parliamentSyn
 import { acceptTerms, createUser, deleteUserCascade, findUserByEmail, getUserById } from "../src/repositories/users";
 import { buildUserExport } from "../src/repositories/userData";
 import { TERMS_VERSION, hasAcceptedCurrentTerms } from "../src/lib/legal";
-import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, countUsage, getPoliticianById, getPoliticianStats, topMinistryByPolitician, existingNormalizedNames } from "../src/repositories/politicians";
+import { ObjectId } from "mongodb";
+import { MINISTRIES } from "../src/data/ministries";
+import { createOrGetPolitician, searchPoliticians, updatePolitician, deletePolitician, mergePoliticians, listPoliticiansForAdmin, countMissingFields, countUsage, getPoliticianById, getPoliticianStats, topMinistryByPolitician, existingNormalizedNames } from "../src/repositories/politicians";
 import { getOrCreateTeam, setPick, getRanking, getTeamByShareId, resolvePicks } from "../src/repositories/teams";
 import { hashPassword, verifyPassword } from "../src/lib/auth";
 import { normalizeName } from "../src/lib/normalize";
@@ -179,6 +181,45 @@ async function run() {
   assert(del.deleted && del.teamsAffected === 1 && !("saude" in t1after.picks) && "fazenda" in t1after.picks, "excluir remove dos times e preserva outras escolhas");
   await deletePolitician(adm._id);
 
+  // admin: mesclar duplicatas
+  const order = new Map(MINISTRIES.map((m, i) => [m.slug, i]));
+  const [m1, m2, m3] = MINISTRIES.map((m) => m.slug);
+  const mk = async (name: string, extra: Record<string, string> = {}) =>
+    (await createOrGetPolitician({ name: `${name} ${tag}`, ...extra }, u1!._id, "user")).politician;
+  const keep = await mk("Fulano Unificado", { party: "PT" });
+  const dupA = await mk("Fulano Dup A", { uf: "SP", photoUrl: "https://example.com/f.png" });
+  const dupB = await mk("Fulano Dup B");
+  const other = await mk("Outra Pessoa Merge");
+  const [ua, ub, uc] = [new ObjectId(), new ObjectId(), new ObjectId()];
+  await setPick(ua, m1, dupA._id); // só a duplicata: vira a unificada no mesmo ministério
+  await setPick(ua, m2, other._id);
+  await setPick(ub, m1, keep._id); // já tinha a unificada: a duplicata sai
+  await setPick(ub, m2, dupB._id);
+  await setPick(uc, m3, dupB._id); // duas duplicatas: fica a do primeiro ministério
+  await setPick(uc, m2, dupA._id);
+  const merge = await mergePoliticians(keep._id, [dupA._id, dupB._id], order);
+  assert(merge.ok && merge.report.merged === 2 && merge.report.teamsUpdated === 3 && merge.report.picksDropped === 2, "mescla: relatório (2 figuras, 3 times, 2 repetidas)");
+  const [ta, tb, tc] = await Promise.all([ua, ub, uc].map((u) => getOrCreateTeam(u)));
+  assert(ta.picks[m1]?.equals(keep._id) && ta.picks[m2]?.equals(other._id), "mescla: duplicata vira a unificada e outras escolhas ficam");
+  assert(tb.picks[m1]?.equals(keep._id) && !(m2 in tb.picks), "mescla: time que já tinha a unificada perde a duplicata");
+  assert(tc.picks[m2]?.equals(keep._id) && !(m3 in tc.picks), "mescla: com duas duplicatas fica a do primeiro ministério");
+  const unified = await getPoliticianById(keep._id.toHexString());
+  assert(unified?.party === "PT" && unified.uf === "SP" && unified.photoUrl === "https://example.com/f.png", "mescla: unificada herda só o que faltava");
+  assert(!(await getPoliticianById(dupA._id.toHexString())) && !(await getPoliticianById(dupB._id.toHexString())), "mescla: duplicatas excluídas");
+  assert((await searchPoliticians(`dup b ${tag}`)).some((p) => p._id.equals(keep._id)), "mescla: nome antigo encontra a unificada na busca");
+  const again = await createOrGetPolitician({ name: `Fulano Dup A ${tag}` }, u1!._id, "user");
+  assert(!again.created && again.politician._id.equals(keep._id), "mescla: sugerir o nome antigo cai na unificada");
+  const self = await mergePoliticians(keep._id, [keep._id], order);
+  assert(!self.ok, "mescla: não mescla a figura nela mesma");
+  const list = (missing: "photoUrl" | "party" | "uf") => listPoliticiansForAdmin({ query: tag.toString(), missing });
+  const [noPhoto, noParty, noUf] = await Promise.all([list("photoUrl"), list("party"), list("uf")]);
+  const has = (r: { items: { _id: ObjectId }[] }, p: { _id: ObjectId }) => r.items.some((i) => i._id.equals(p._id));
+  assert(has(noPhoto, other) && !has(noPhoto, keep), "filtro: sem foto");
+  assert(has(noParty, other) && !has(noParty, keep), "filtro: sem partido");
+  assert(has(noUf, other) && !has(noUf, keep), "filtro: sem estado");
+  const counts = await countMissingFields();
+  assert(counts.photoUrl >= 1 && counts.party >= 1 && counts.uf >= 1, "filtro: contagem de dados faltando");
+  for (const p of [keep, other]) await deletePolitician(p._id);
 }
 
 (async () => {

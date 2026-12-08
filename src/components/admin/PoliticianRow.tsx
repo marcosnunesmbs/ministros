@@ -5,6 +5,7 @@ import { adminDeletePoliticianAction, adminUpdatePoliticianAction } from "@/app/
 import type { PoliticianDTO } from "@/lib/types";
 import { PoliticianModal, PoliticianPhotoButton } from "../PoliticianPhotoButton";
 import { PoliticianFields } from "./PoliticianFields";
+import { MergePoliticianPanel } from "./MergePoliticianPanel";
 
 const SOURCE_LABEL: Record<PoliticianDTO["source"], { text: string; cls: string }> = {
   seed: { text: "catálogo", cls: "bg-stone-100 text-stone-600" },
@@ -20,7 +21,7 @@ interface RowProps {
 }
 
 export function PoliticianRow({ politician: p, usage, topMinistry }: RowProps) {
-  const [mode, setMode] = useState<"view" | "edit" | "confirmDelete">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "confirmDelete" | "merge">("view");
   const [statsOpen, setStatsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -115,12 +116,21 @@ export function PoliticianRow({ politician: p, usage, topMinistry }: RowProps) {
           <button onClick={() => setMode("edit")} className="rounded-md px-2.5 py-1 font-medium text-emerald-700 hover:bg-emerald-50">
             Editar
           </button>
+          <button
+            onClick={() => setMode(mode === "merge" ? "view" : "merge")}
+            aria-expanded={mode === "merge"}
+            title="Juntar cadastros duplicados da mesma pessoa nesta figura"
+            className="rounded-md px-2.5 py-1 text-stone-600 hover:bg-stone-100"
+          >
+            Mesclar
+          </button>
           <button onClick={() => setMode("confirmDelete")} className="rounded-md px-2.5 py-1 text-stone-500 hover:bg-red-50 hover:text-red-700">
             Excluir
           </button>
         </div>
       )}
       {error && <p className="w-full text-sm text-red-600">{error}</p>}
+      {mode === "merge" && <MergePoliticianPanel target={p} usage={usage} onClose={() => setMode("view")} />}
       {statsOpen && (
         <PoliticianModal id={p.id} fallbackName={p.name} fallbackPhoto={p.photoUrl} onClose={() => setStatsOpen(false)} />
       )}

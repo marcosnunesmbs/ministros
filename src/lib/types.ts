@@ -50,6 +50,8 @@ export interface PoliticianDoc {
   createdBy?: ObjectId;
   createdAt: Date;
   updatedAt?: Date;
+  /** Nomes normalizados de figuras que foram mescladas nesta (a busca e o cadastro caem aqui). */
+  aliases?: string[];
 }
 
 export interface TeamDoc {

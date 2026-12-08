@@ -14,7 +14,9 @@ function nameFilter(query: string): Filter<PoliticianDoc> {
   // Cada palavra digitada casa com o início de alguma palavra do nome, em qualquer ordem
   // (ex.: "alck" encontra "Geraldo Alckmin"; "lula silva" encontra "Luiz Inácio Lula da Silva").
   const lookaheads = q.split(" ").map((t) => `(?=.*(^|\\s)${escapeRegex(t)})`);
-  return { normalizedName: new RegExp(`^${lookaheads.join("")}`) };
+  const re = new RegExp(`^${lookaheads.join("")}`);
+  // Nomes de figuras mescladas continuam encontrando a figura unificada.
+  return { $or: [{ normalizedName: re }, { aliases: re }] };
 }
 
 export async function searchPoliticians(
@@ -68,7 +70,7 @@ export async function createOrGetPolitician(
 ): Promise<{ politician: PoliticianDoc; created: boolean }> {
   const col = await politicians();
   const normalizedName = normalizeName(input.name);
-  const existing = await col.findOne({ normalizedName });
+  const existing = await col.findOne({ $or: [{ normalizedName }, { aliases: normalizedName }] });
   if (existing) return { politician: existing, created: false };
 
   const doc: PoliticianDoc = {
@@ -99,9 +101,24 @@ export async function createOrGetPolitician(
 
 // ---------- Admin ----------
 
+/** Campos que o admin pode filtrar por "está faltando". */
+export const MISSING_FIELDS = ["photoUrl", "party", "uf"] as const;
+export type MissingField = (typeof MISSING_FIELDS)[number];
+
+/** Ausente, nulo ou vazio. */
+const missingFilter = (field: MissingField): Filter<PoliticianDoc> => ({ [field]: { $in: [null, ""] } });
+
+/** Quantas figuras estão sem cada um dos campos (no catálogo inteiro). */
+export async function countMissingFields(): Promise<Record<MissingField, number>> {
+  const col = await politicians();
+  const counts = await Promise.all(MISSING_FIELDS.map((f) => col.countDocuments(missingFilter(f))));
+  return Object.fromEntries(MISSING_FIELDS.map((f, i) => [f, counts[i]])) as Record<MissingField, number>;
+}
+
 export interface AdminListOptions {
   query?: string;
   source?: PoliticianSource;
+  missing?: MissingField;
   page?: number;
   pageSize?: number;
 }
@@ -109,11 +126,16 @@ export interface AdminListOptions {
 export async function listPoliticiansForAdmin({
   query = "",
   source,
+  missing,
   page = 1,
   pageSize = 50,
 }: AdminListOptions): Promise<{ items: PoliticianDoc[]; total: number }> {
   const col = await politicians();
-  const filter: Filter<PoliticianDoc> = { ...nameFilter(query), ...(source ? { source } : {}) };
+  const filter: Filter<PoliticianDoc> = {
+    ...nameFilter(query),
+    ...(source ? { source } : {}),
+    ...(missing ? missingFilter(missing) : {}),
+  };
   const [items, total] = await Promise.all([
     col
       .find(filter)
@@ -171,6 +193,110 @@ export async function deletePolitician(id: ObjectId): Promise<{ deleted: boolean
   ]);
   const res = await db.collection<PoliticianDoc>("politicians").deleteOne({ _id: id });
   return { deleted: res.deletedCount === 1, teamsAffected: teams.modifiedCount };
+}
+
+export interface MergeReport {
+  /** Figuras removidas (absorvidas pela unificada). */
+  merged: number;
+  /** Times em que alguma escalação foi trocada para a figura unificada. */
+  teamsUpdated: number;
+  /** Escalações removidas porque o time ficaria com a mesma pessoa em dois ministérios. */
+  picksDropped: number;
+}
+
+/**
+ * Troca, em todos os times, as figuras `sourceIds` pela `targetId`. Um time só pode ter a pessoa
+ * em um ministério: se já tinha a unificada, as duplicadas saem; se tinha duas duplicadas, fica a
+ * do primeiro ministério na ordem do catálogo.
+ */
+async function repointTeams(targetId: ObjectId, sourceIds: ObjectId[], ministryOrder: Map<string, number>) {
+  const col = (await getDb()).collection<TeamDoc>("teams");
+  const usesSource = {
+    $expr: {
+      $gt: [
+        { $size: { $setIntersection: [sourceIds, { $map: { input: { $objectToArray: "$picks" }, in: "$$this.v" } }] } },
+        0,
+      ],
+    },
+  };
+  const isSource = (id: ObjectId) => sourceIds.some((s) => s.equals(id));
+  const rank = (slug: string) => ministryOrder.get(slug) ?? Number.MAX_SAFE_INTEGER;
+
+  let teamsUpdated = 0;
+  let picksDropped = 0;
+  const ops = [];
+  for (const team of await col.find(usesSource, { projection: { picks: 1 } }).toArray()) {
+    const entries = Object.entries(team.picks);
+    const hasTarget = entries.some(([, id]) => id.equals(targetId));
+    const sourceSlots = entries.filter(([, id]) => isSource(id)).map(([slug]) => slug);
+    const keep = hasTarget ? null : sourceSlots.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))[0];
+
+    const picks: Record<string, ObjectId> = {};
+    for (const [slug, id] of entries) {
+      if (!isSource(id)) picks[slug] = id;
+      else if (slug === keep) picks[slug] = targetId;
+      else picksDropped++;
+    }
+    ops.push({ updateOne: { filter: { _id: team._id }, update: { $set: { picks, updatedAt: new Date() } } } });
+    teamsUpdated++;
+  }
+  if (ops.length) await col.bulkWrite(ops, { ordered: false });
+  return { teamsUpdated, picksDropped };
+}
+
+/**
+ * Mescla figuras cadastradas em duplicidade: a `targetId` passa a ser a única, herda os dados que
+ * lhe faltam (partido, UF, foto, cargo, vínculo com dados abertos) e guarda os nomes das outras
+ * como apelidos, para que busca, sugestões e seed não recriem a duplicata.
+ */
+export async function mergePoliticians(
+  targetId: ObjectId,
+  sourceIds: ObjectId[],
+  ministryOrder: Map<string, number>,
+): Promise<{ ok: true; report: MergeReport } | { ok: false; error: string }> {
+  const col = await politicians();
+  const ids = sourceIds.filter((id) => !id.equals(targetId));
+  if (ids.length === 0) return { ok: false, error: "Escolha ao menos uma figura diferente para mesclar." };
+
+  const [target, sources] = await Promise.all([col.findOne({ _id: targetId }), col.find({ _id: { $in: ids } }).toArray()]);
+  if (!target) return { ok: false, error: "A figura que vai ficar não existe mais." };
+  if (sources.length !== ids.length) return { ok: false, error: "Alguma das figuras escolhidas não existe mais. Recarregue a página." };
+
+  const refs = new Set(sources.map((s) => s.externalRef).filter(Boolean));
+  if (target.externalRef) refs.add(target.externalRef);
+  if (refs.size > 1) {
+    return {
+      ok: false,
+      error: "Essas figuras estão ligadas a parlamentares diferentes da Câmara/Senado, então não são a mesma pessoa.",
+    };
+  }
+
+  // 1) Times passam a apontar para a figura unificada.
+  const first = await repointTeams(targetId, ids, ministryOrder);
+
+  // 2) A unificada herda o que lhe falta e guarda os nomes antigos.
+  const set: Partial<PoliticianDoc> = { updatedAt: new Date() };
+  for (const key of ["party", "uf", "photoUrl", "office", "externalRef"] as const) {
+    if (!target[key]) {
+      const value = sources.find((s) => s[key])?.[key];
+      if (value) set[key] = value;
+    }
+  }
+  const aliases = sources.flatMap((s) => [s.normalizedName, ...(s.aliases ?? [])]).filter((n) => n !== target.normalizedName);
+  await col.updateOne({ _id: targetId }, { $set: set, ...(aliases.length ? { $addToSet: { aliases: { $each: aliases } } } : {}) });
+
+  // 3) Remove as duplicadas e repassa os times de novo (pega quem escalou alguma delas nesse meio-tempo).
+  const deleted = await col.deleteMany({ _id: { $in: ids } });
+  const second = await repointTeams(targetId, ids, ministryOrder);
+
+  return {
+    ok: true,
+    report: {
+      merged: deleted.deletedCount,
+      teamsUpdated: first.teamsUpdated + second.teamsUpdated,
+      picksDropped: first.picksDropped + second.picksDropped,
+    },
+  };
 }
 
 /** Quantos times escalaram cada figura política (só para os ids pedidos). */

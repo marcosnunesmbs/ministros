@@ -4,7 +4,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminSession } from "@/lib/admin";
 import { toPoliticianDTO, type PoliticianSource } from "@/lib/types";
-import { countUsage, listPoliticiansForAdmin, topMinistryByPolitician } from "@/repositories/politicians";
+import {
+  countMissingFields,
+  countUsage,
+  listPoliticiansForAdmin,
+  topMinistryByPolitician,
+  type MissingField,
+} from "@/repositories/politicians";
 import { MINISTRIES } from "@/data/ministries";
 import { CreatePoliticianForm } from "@/components/admin/CreatePoliticianForm";
 import { PoliticianRow } from "@/components/admin/PoliticianRow";
@@ -22,7 +28,13 @@ const SOURCES: { value: "" | PoliticianSource; label: string }[] = [
   { value: "user", label: "Sugeridas por usuários" },
 ];
 
-type SearchParams = Promise<{ q?: string; origem?: string; pagina?: string }>;
+const MISSING: { value: MissingField; param: string; label: string }[] = [
+  { value: "photoUrl", param: "sem-foto", label: "Sem foto" },
+  { value: "party", param: "sem-partido", label: "Sem partido" },
+  { value: "uf", param: "sem-estado", label: "Sem estado (UF)" },
+];
+
+type SearchParams = Promise<{ q?: string; origem?: string; falta?: string; pagina?: string }>;
 
 export default async function AdminPoliticiansPage({ searchParams }: { searchParams: SearchParams }) {
   // Para quem não é admin, a página simplesmente não existe.
@@ -31,14 +43,16 @@ export default async function AdminPoliticiansPage({ searchParams }: { searchPar
   const sp = await searchParams;
   const q = (sp.q ?? "").slice(0, 80);
   const source = SOURCES.find((s) => s.value && s.value === sp.origem)?.value || undefined;
+  const missing = MISSING.find((m) => m.param === sp.falta);
   const page = Math.max(1, Number.parseInt(sp.pagina ?? "1", 10) || 1);
 
-  const { items, total } = await listPoliticiansForAdmin({ query: q, source, page, pageSize: PAGE_SIZE });
+  const { items, total } = await listPoliticiansForAdmin({ query: q, source, missing: missing?.value, page, pageSize: PAGE_SIZE });
   const ids = items.map((p) => p._id);
-  const [usage, topMinistry, parliamentStatus] = await Promise.all([
+  const [usage, topMinistry, parliamentStatus, missingCounts] = await Promise.all([
     countUsage(ids),
     topMinistryByPolitician(ids),
     getParliamentStatus(),
+    countMissingFields(),
   ]);
   const ministryName = new Map(MINISTRIES.map((m) => [m.slug, m.name]));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -47,6 +61,7 @@ export default async function AdminPoliticiansPage({ searchParams }: { searchPar
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (source) params.set("origem", source);
+    if (missing) params.set("falta", missing.param);
     if (n > 1) params.set("pagina", String(n));
     const s = params.toString();
     return `/admin/figuras${s ? `?${s}` : ""}`;
@@ -85,6 +100,19 @@ export default async function AdminPoliticiansPage({ searchParams }: { searchPar
           {SOURCES.map((s) => (
             <option key={s.value} value={s.value}>
               {s.label}
+            </option>
+          ))}
+        </select>
+        <select
+          name="falta"
+          defaultValue={missing?.param ?? ""}
+          aria-label="Dados faltando"
+          className="rounded-md border border-stone-300 bg-white px-2 py-1.5 text-sm"
+        >
+          <option value="">Com ou sem dados faltando</option>
+          {MISSING.map((m) => (
+            <option key={m.param} value={m.param}>
+              {m.label} ({missingCounts[m.value]})
             </option>
           ))}
         </select>

@@ -3,7 +3,9 @@
 import { ObjectId } from "mongodb";
 import { revalidatePath } from "next/cache";
 import { getAdminSession, isAdminEmail } from "@/lib/admin";
-import type { UserDoc } from "@/lib/types";
+import { z } from "zod";
+import { toPoliticianDTO, type PoliticianDTO, type UserDoc } from "@/lib/types";
+import { MINISTRIES } from "@/data/ministries";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { getAppUrl } from "@/lib/url";
 import { deliverWelcomeEmail } from "@/lib/welcome";
@@ -11,8 +13,11 @@ import { RESET_TOKEN_TTL_MINUTES, createPasswordResetToken } from "@/repositorie
 import { deleteUserCascade, getUserById, revokeUserSessions, setUserBlocked } from "@/repositories/users";
 import { objectIdSchema, politicianInputSchema } from "@/lib/validation";
 import {
+  countUsage,
   createOrGetPolitician,
   deletePolitician,
+  mergePoliticians,
+  searchPoliticians,
   updatePolitician,
 } from "@/repositories/politicians";
 import { allParliamentarians, refreshParliament } from "@/lib/parliament";
@@ -77,6 +82,46 @@ export async function adminDeletePoliticianAction(id: string): Promise<AdminActi
     ok: true,
     message: res.teamsAffected ? `Removido também de ${res.teamsAffected} time(s).` : undefined,
   };
+}
+
+export type MergeCandidate = PoliticianDTO & { usage: number };
+
+/** Busca figuras para mesclar em `targetId` (a própria fica de fora), com quantos times usam cada uma. */
+export async function adminSearchMergeCandidatesAction(targetId: string, query: string): Promise<MergeCandidate[]> {
+  if (!(await getAdminSession())) return [];
+  const q = query.trim().slice(0, 80);
+  if (q.length < 2 || !objectIdSchema.safeParse(targetId).success) return [];
+  const docs = (await searchPoliticians(q, 11)).filter((d) => d._id.toHexString() !== targetId).slice(0, 10);
+  const usage = await countUsage(docs.map((d) => d._id));
+  return docs.map((d) => ({ ...toPoliticianDTO(d), usage: usage.get(d._id.toHexString()) ?? 0 }));
+}
+
+/** Mescla `sourceIds` em `targetId`: a alvo fica como única e os times passam a escalá-la. */
+export async function adminMergePoliticiansAction(targetId: string, sourceIds: string[]): Promise<AdminActionResult> {
+  if (!(await getAdminSession())) return NOT_ADMIN;
+  const ids = z.array(objectIdSchema).min(1).max(20).safeParse(sourceIds);
+  if (!objectIdSchema.safeParse(targetId).success || !ids.success) return { ok: false, error: "Seleção inválida." };
+
+  const res = await mergePoliticians(
+    new ObjectId(targetId),
+    [...new Set(ids.data)].map((id) => new ObjectId(id)),
+    new Map(MINISTRIES.map((m, i) => [m.slug, i])),
+  );
+  if (!res.ok) return res;
+  revalidateAll();
+  revalidatePath("/", "layout");
+
+  const { merged, teamsUpdated, picksDropped } = res.report;
+  const parts = [
+    `${merged} ${merged === 1 ? "figura mesclada" : "figuras mescladas"}`,
+    `${teamsUpdated} ${teamsUpdated === 1 ? "time atualizado" : "times atualizados"}`,
+  ];
+  if (picksDropped) {
+    parts.push(
+      `${picksDropped} ${picksDropped === 1 ? "escalação repetida removida" : "escalações repetidas removidas"} (o time já tinha a pessoa em outro ministério)`,
+    );
+  }
+  return { ok: true, message: `${parts.join(", ")}.` };
 }
 
 // ---------- Usuários ----------

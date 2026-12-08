@@ -65,8 +65,8 @@ export default function PrivacyPage() {
           </li>
         </List>
         <p>
-          <strong>O que não coletamos:</strong> CPF, telefone, endereço, localização, histórico de navegação, histórico
-          de acessos ou endereço IP guardado. O IP é usado só por alguns minutos, na memória do servidor, para limitar
+          <strong>O que não coletamos:</strong> CPF, telefone, endereço, localização precisa, histórico de navegação
+          ligado à sua conta ou endereço IP guardado. As estatísticas de audiência (item 3) são anônimas e agregadas. O IP é usado só por alguns minutos, na memória do servidor, para limitar
           tentativas de login e cadastro (proteção contra abuso), e depois é descartado.
         </p>
       </LegalSection>
@@ -89,6 +89,13 @@ export default function PrivacyPage() {
             <strong>Ranking e estatísticas</strong>: contamos as escalações de forma agregada (quantas pessoas escolheram
             cada figura). O ranking não mostra quem escolheu.
           </li>
+          <li>
+            <strong>Audiência do site</strong>: usamos o Umami, uma ferramenta de estatística instalada no nosso próprio
+            servidor, para saber de forma agregada quantas visitas o site recebe, quais páginas são vistas e de onde as
+            pessoas chegam (site de origem, links de campanha, país, tipo de aparelho e navegador). Ela não usa cookies,
+            não guarda seu IP e não liga as visitas à sua conta: legítimo interesse em entender e melhorar o site (art.
+            7º, IX).
+          </li>
         </List>
       </LegalSection>
 
@@ -103,7 +110,7 @@ export default function PrivacyPage() {
         <p>
           Usamos <strong>um único cookie essencial</strong>, de sessão, que mantém você conectado por até 7 dias. Ele é
           protegido (<em>httpOnly</em>), não serve para rastrear e não é compartilhado. Não usamos cookies de
-          publicidade nem de análise de audiência.
+          publicidade nem de análise de audiência (a estatística de visitas funciona sem cookies).
         </p>
       </LegalSection>
 

@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { pageMetadata } from "@/lib/seo";
 import { getAppUrl } from "@/lib/url";
-import { renderPasswordResetEmail, renderWelcomeEmail, type RenderedEmail } from "@/lib/email";
+import { renderPasswordResetEmail, renderTermsUpdateEmail, renderWelcomeEmail, type RenderedEmail } from "@/lib/email";
+import { CURRENT_TERMS, TERMS_HISTORY, termsChangesSince } from "@/lib/legal";
 
 export const metadata: Metadata = pageMetadata({
   title: "Admin · Prévia de e-mails",
@@ -39,6 +40,20 @@ const TEMPLATES: Template[] = [
         name,
         link: `${appUrl}/redefinir-senha?token=exemplo-de-token`,
         expiresInMinutes: 60,
+      }),
+  },
+  {
+    id: "termos-atualizados",
+    label: "Atualização dos termos",
+    when: "Pelo admin, em Usuários, para quem aceitou uma versão anterior dos termos.",
+    render: ({ appUrl, name }) =>
+      renderTermsUpdateEmail({
+        name,
+        appUrl,
+        link: `${appUrl}/termos/atualizacao?t=exemplo-de-token`,
+        versionLabel: CURRENT_TERMS.label,
+        // Exemplo: quem aceitou a versão anterior à vigente.
+        changes: termsChangesSince(TERMS_HISTORY[TERMS_HISTORY.length - 2]?.version).flatMap((v) => v.changes),
       }),
   },
 ];

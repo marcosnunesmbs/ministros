@@ -7,6 +7,9 @@ import { ChangePasswordForm } from "@/components/account/ChangePasswordForm";
 import { AcceptTermsForm } from "@/components/account/AcceptTermsForm";
 import { DeleteAccountForm } from "@/components/account/DeleteAccountForm";
 import Link from "next/link";
+import { TermsChanges } from "@/components/account/TermsChanges";
+import { termsChangesSince } from "@/lib/legal";
+import { getUserById } from "@/repositories/users";
 
 export const metadata: Metadata = pageMetadata({ title: "Minha conta", description: "Seus dados, senha e privacidade.", path: "/conta", noindex: true });
 export const dynamic = "force-dynamic";
@@ -16,6 +19,8 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   if (stale) redirect("/sair");
   if (!user) redirect("/login?next=/conta");
   const { senha } = await searchParams;
+  // Versão aceita antes (se houver): a pendência mostra só o que mudou desde ela.
+  const acceptedBefore = user.termsPending ? (await getUserById(user.id))?.termsVersion : undefined;
 
   return (
     <div className="mx-auto max-w-xl px-4 py-12">
@@ -38,10 +43,22 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
             <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full bg-red-600" />
             Pendência: aceite dos termos
           </h2>
-          <p className="mt-1 text-sm text-red-900/80">
-            Publicamos os Termos de uso e a Política de privacidade, que explicam quais dados guardamos e por quê. Leia e
-            confirme para manter sua conta em dia.
-          </p>
+          {acceptedBefore ? (
+            <>
+              <p className="mt-1 text-sm text-red-900/80">
+                Atualizamos os Termos de uso e a Política de privacidade. Veja o que mudou e confirme para manter sua conta
+                em dia.
+              </p>
+              <div className="mt-3 rounded-lg bg-white/70 p-3 text-stone-800">
+                <TermsChanges versions={termsChangesSince(acceptedBefore)} />
+              </div>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-red-900/80">
+              Publicamos os Termos de uso e a Política de privacidade, que explicam quais dados guardamos e por quê. Leia e
+              confirme para manter sua conta em dia.
+            </p>
+          )}
           <div className="mt-4">
             <AcceptTermsForm />
           </div>

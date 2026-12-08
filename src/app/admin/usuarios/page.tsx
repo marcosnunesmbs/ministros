@@ -3,8 +3,10 @@ import Link from "next/link";
 import { pageMetadata } from "@/lib/seo";
 import { getAdminSession, isAdminEmail } from "@/lib/admin";
 import { MINISTRIES } from "@/data/ministries";
-import { listUsersForAdmin, type UserFilter } from "@/repositories/users";
+import { getTermsStatus, listUsersForAdmin, type UserFilter } from "@/repositories/users";
 import { UserRow } from "@/components/admin/UserRow";
+import { TermsNoticePanel } from "@/components/admin/TermsNoticePanel";
+import { CURRENT_TERMS, TERMS_HISTORY, TERMS_VERSION } from "@/lib/legal";
 
 export const metadata: Metadata = pageMetadata({
   title: "Admin · Usuários",
@@ -21,6 +23,7 @@ const FILTERS: { value: UserFilter; label: string }[] = [
   { value: "sem-time", label: "Sem time" },
   { value: "bloqueados", label: "Bloqueados" },
   { value: "sem-boas-vindas", label: "Sem e-mail de boas-vindas" },
+  { value: "termos-desatualizados", label: "Termos desatualizados" },
 ];
 
 const fmtDate = (d?: Date) =>
@@ -37,7 +40,11 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
   const filter = FILTERS.find((f) => f.value === sp.filtro)?.value ?? "todos";
   const page = Math.max(1, Number.parseInt(sp.pagina ?? "1", 10) || 1);
 
-  const { items, total } = await listUsersForAdmin({ query: q, filter, page, pageSize: PAGE_SIZE });
+  const [{ items, total }, termsStatus] = await Promise.all([
+    listUsersForAdmin({ query: q, filter, page, pageSize: PAGE_SIZE }),
+    getTermsStatus(),
+  ]);
+  const versionLabel = new Map(TERMS_HISTORY.map((v) => [v.version, v.label]));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const pageHref = (n: number) => {
@@ -56,6 +63,8 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
         Bloquear derruba as sessões e impede novos logins. Excluir apaga a conta e o time; nomes que a pessoa sugeriu
         continuam no catálogo.
       </p>
+
+      <TermsNoticePanel versionLabel={CURRENT_TERMS.label} {...termsStatus} />
 
       <form className="mt-6 flex flex-wrap gap-2" action="/admin/usuarios">
         <input
@@ -94,6 +103,15 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: S
               lastLoginAt: fmtDate(u.lastLoginAt),
               blocked: !!u.blockedAt,
               welcomeSent: !!u.welcomeEmailSentAt,
+              terms:
+                u.termsVersion === TERMS_VERSION
+                  ? { status: "ok" }
+                  : {
+                      status: "outdated",
+                      accepted: u.termsVersion ? (versionLabel.get(u.termsVersion) ?? u.termsVersion) : undefined,
+                      notifiedAt: u.termsNotice?.version === TERMS_VERSION ? fmtDate(u.termsNotice.sentAt) : undefined,
+                      openedAt: u.termsNotice?.version === TERMS_VERSION ? fmtDate(u.termsNotice.openedAt) : undefined,
+                    },
               picks: u.picks,
               shareId: u.shareId,
               isAdmin: isAdminEmail(u.email),

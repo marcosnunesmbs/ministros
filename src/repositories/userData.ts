@@ -52,6 +52,10 @@ export async function buildUserExport(userId: ObjectId, siteOrigin: string) {
       sessoesEncerradasEm: iso(user.sessionsRevokedAt),
       termosAceitosEm: iso(user.termsAcceptedAt),
       versaoDosTermosAceita: user.termsVersion ?? null,
+      historicoDeAceites: (user.termsAcceptances ?? []).map((a) => ({ versao: a.version, aceitoEm: iso(a.acceptedAt), por: a.via })),
+      avisoDeAtualizacaoDosTermos: user.termsNotice
+        ? { versao: user.termsNotice.version, enviadoEm: iso(user.termsNotice.sentAt), linkAbertoEm: iso(user.termsNotice.openedAt) }
+        : null,
     },
     time: team
       ? {

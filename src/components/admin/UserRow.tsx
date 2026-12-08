@@ -5,6 +5,7 @@ import {
   adminDeleteUserAction,
   adminRevokeSessionsAction,
   adminSendPasswordResetAction,
+  adminSendTermsUpdateAction,
   adminSendWelcomeEmailAction,
   adminSetUserBlockedAction,
   type AdminActionResult,
@@ -19,6 +20,10 @@ export interface UserRowData {
   blocked: boolean;
   /** Já recebeu o e-mail de boas-vindas. */
   welcomeSent: boolean;
+  /** Situação do aceite dos termos em relação à versão vigente. */
+  terms:
+    | { status: "ok" }
+    | { status: "outdated"; accepted?: string; notifiedAt?: string; openedAt?: string };
   picks: number;
   shareId?: string;
   isAdmin: boolean;
@@ -31,6 +36,7 @@ export function UserRow({ user: u, totalMinistries }: { user: UserRowData; total
   const [pending, startTransition] = useTransition();
   const locked = u.isAdmin || u.isSelf;
   const [welcomeSent, setWelcomeSent] = useState(u.welcomeSent);
+  const [termsNotified, setTermsNotified] = useState(u.terms.status === "outdated" && !!u.terms.notifiedAt);
 
   function run(action: () => Promise<AdminActionResult>, onOk?: () => void) {
     setFeedback(null);
@@ -70,6 +76,27 @@ export function UserRow({ user: u, totalMinistries }: { user: UserRowData; total
             )}
           </p>
           <p className="truncate text-sm text-stone-600">{u.email}</p>
+          {u.terms.status === "outdated" && (
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-800">
+              <Badge cls="bg-amber-100 text-amber-800">termos desatualizados</Badge>
+              <span>
+                {u.terms.accepted ? `aceitou a versão de ${u.terms.accepted}` : "nunca aceitou"}
+                {termsNotified
+                  ? ` · avisado${u.terms.notifiedAt ? ` em ${u.terms.notifiedAt}` : " agora"}${u.terms.openedAt ? ` · abriu o link em ${u.terms.openedAt}` : ""}`
+                  : " · ainda não avisado"}
+              </span>
+              {!termsNotified && !u.blocked && (
+                <button
+                  disabled={pending}
+                  onClick={() => run(() => adminSendTermsUpdateAction(u.id), () => setTermsNotified(true))}
+                  title="Envia agora o e-mail com o resumo do que mudou e o link para aceitar"
+                  className="rounded-md bg-amber-50 px-2 py-0.5 font-medium text-amber-800 ring-1 ring-amber-200 hover:bg-amber-100 disabled:opacity-50"
+                >
+                  {pending ? "Enviando…" : "Enviar aviso"}
+                </button>
+              )}
+            </p>
+          )}
           <p className="mt-0.5 text-xs text-stone-500">
             Criou em {u.createdAt} · último acesso {u.lastLoginAt ?? "—"} ·{" "}
             {u.picks > 0 && u.shareId ? (

@@ -258,6 +258,73 @@ export function renderWelcomeEmail(opts: WelcomeEmailData): RenderedEmail {
   };
 }
 
+export interface TermsUpdateEmailData {
+  name?: string;
+  /** Link assinado para revisar e aceitar a nova versão (vale sem login). */
+  link: string;
+  appUrl: string;
+  versionLabel: string;
+  /** Resumo do que mudou desde a versão que a pessoa aceitou. */
+  changes: string[];
+}
+
+export function renderTermsUpdateEmail(opts: TermsUpdateEmailData): RenderedEmail {
+  const greeting = opts.name ? `Olá, ${opts.name}!` : "Olá!";
+  const termos = `${opts.appUrl}/termos`;
+  const privacidade = `${opts.appUrl}/privacidade`;
+  return {
+    subject: `Atualizamos nossos Termos e a Política de privacidade · ${SITE_NAME}`,
+    text: [
+      greeting,
+      "",
+      `Atualizamos os Termos de uso e a Política de privacidade do ${SITE_NAME} (versão de ${opts.versionLabel}). O que mudou:`,
+      "",
+      ...opts.changes.map((c) => `- ${c}`),
+      "",
+      "Leia e confirme o aceite da nova versão pelo link abaixo (não precisa entrar na conta):",
+      opts.link,
+      "",
+      `Termos de uso: ${termos}`,
+      `Política de privacidade: ${privacidade}`,
+      "",
+      "Se preferir não aceitar, você pode excluir sua conta a qualquer momento em Minha conta.",
+      textFooter(),
+    ].join("\n"),
+    html: layout({
+      preheader: `O que mudou na versão de ${opts.versionLabel} e como confirmar.`,
+      body: `
+          <h1 style="font-size:20px;margin:0 0 8px">${escapeHtml(greeting)}</h1>
+          <p style="font-size:15px;line-height:1.5;margin:0 0 16px">
+            Atualizamos os <strong>Termos de uso</strong> e a <strong>Política de privacidade</strong> do
+            ${escapeHtml(SITE_NAME)} (versão de ${escapeHtml(opts.versionLabel)}). O que mudou:
+          </p>
+          <ul style="font-size:15px;line-height:1.5;margin:0 0 24px;padding-left:20px">
+            ${opts.changes.map((c) => `<li style="margin:0 0 6px">${escapeHtml(c)}</li>`).join("")}
+          </ul>
+          ${button(opts.link, "Revisar e aceitar")}
+          <p style="font-size:14px;line-height:1.5;color:${C.muted};margin:20px 0 0">
+            Leia os textos completos:
+            <a href="${escapeHtml(termos)}" style="color:${C.green};font-weight:bold">Termos de uso</a> e
+            <a href="${escapeHtml(privacidade)}" style="color:${C.green};font-weight:bold">Política de privacidade</a>.
+            Se preferir não aceitar, você pode excluir sua conta a qualquer momento em Minha conta.
+          </p>`,
+    }),
+  };
+}
+
+export async function sendTermsUpdateEmail(
+  opts: TermsUpdateEmailData & { to: string; userId: string; version: string },
+): Promise<boolean> {
+  const ok = await send({
+    ...renderTermsUpdateEmail(opts),
+    to: opts.to,
+    // Um aviso por conta e por versão.
+    idempotencyKey: `terms-update/${opts.version}/${opts.userId}`,
+  });
+  track.email("terms_update", ok);
+  return ok;
+}
+
 export async function sendWelcomeEmail(opts: WelcomeEmailData & { to: string; userId: string }): Promise<boolean> {
   const ok = await send({
     ...renderWelcomeEmail(opts),

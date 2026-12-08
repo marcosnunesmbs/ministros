@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getDb, isDuplicateKeyError } from "@/lib/db";
 import { escapeRegex } from "@/lib/normalize";
 import type { UserDoc } from "@/lib/types";
+import { TERMS_VERSION, type TermsAcceptanceVia } from "@/lib/legal";
 
 async function users() {
   return (await getDb()).collection<UserDoc>("users");
@@ -28,7 +29,13 @@ export async function createUser(
     email: email.toLowerCase(),
     passwordHash,
     createdAt: now,
-    ...(opts.termsVersion ? { termsAcceptedAt: now, termsVersion: opts.termsVersion } : {}),
+    ...(opts.termsVersion
+      ? {
+          termsAcceptedAt: now,
+          termsVersion: opts.termsVersion,
+          termsAcceptances: [{ version: opts.termsVersion, acceptedAt: now, via: "cadastro" as const }],
+        }
+      : {}),
   };
   try {
     await (await users()).insertOne(doc);
@@ -64,7 +71,12 @@ export async function touchLastLogin(id: ObjectId): Promise<void> {
 
 // ---------- Admin ----------
 
-export type UserFilter = "todos" | "ativos" | "bloqueados" | "sem-time" | "sem-boas-vindas";
+export type UserFilter = "todos" | "ativos" | "bloqueados" | "sem-time" | "sem-boas-vindas" | "termos-desatualizados";
+
+/** Aceite ausente ou de uma versão anterior à vigente. */
+const TERMS_OUTDATED = { termsVersion: { $ne: TERMS_VERSION } };
+/** Ainda não recebeu o aviso por e-mail da versão vigente (contas bloqueadas ficam de fora). */
+const TERMS_NOTICE_PENDING = { ...TERMS_OUTDATED, "termsNotice.version": { $ne: TERMS_VERSION }, blockedAt: { $exists: false } };
 
 export interface AdminUserRow {
   _id: ObjectId;
@@ -74,6 +86,8 @@ export interface AdminUserRow {
   lastLoginAt?: Date;
   blockedAt?: Date;
   welcomeEmailSentAt?: Date;
+  termsVersion?: string;
+  termsNotice?: UserDoc["termsNotice"];
   picks: number;
   shareId?: string;
 }
@@ -97,6 +111,7 @@ export async function listUsersForAdmin({
     : {};
   if (filter === "bloqueados") match.blockedAt = { $exists: true };
   if (filter === "sem-boas-vindas") match.welcomeEmailSentAt = { $exists: false };
+  if (filter === "termos-desatualizados") Object.assign(match, TERMS_OUTDATED);
   if (filter === "ativos") match.lastLoginAt = { $gte: new Date(Date.now() - 7 * 24 * 3600 * 1000) };
 
   const pipeline: object[] = [
@@ -120,7 +135,7 @@ export async function listUsersForAdmin({
             { $sort: { createdAt: -1 } },
             { $skip: (Math.max(page, 1) - 1) * pageSize },
             { $limit: pageSize },
-            { $project: { email: 1, name: 1, createdAt: 1, lastLoginAt: 1, blockedAt: 1, welcomeEmailSentAt: 1, picks: 1, shareId: 1 } },
+            { $project: { email: 1, name: 1, createdAt: 1, lastLoginAt: 1, blockedAt: 1, welcomeEmailSentAt: 1, termsVersion: 1, termsNotice: 1, picks: 1, shareId: 1 } },
           ],
           total: [{ $count: "n" }],
         },
@@ -144,11 +159,54 @@ export async function revokeUserSessions(id: ObjectId): Promise<boolean> {
   return res.matchedCount > 0;
 }
 
-/** Exclui a conta, o time e os links de senha. Nomes que a pessoa sugeriu continuam no catálogo. */
-/** Registra o aceite dos Termos/Política na versão informada. */
-export async function acceptTerms(id: ObjectId, version: string): Promise<void> {
+/** Registra o aceite dos Termos/Política na versão informada (vale como o último aceite e entra no histórico). */
+export async function acceptTerms(id: ObjectId, version: string, via: TermsAcceptanceVia): Promise<void> {
   const now = new Date();
-  await (await users()).updateOne({ _id: id }, { $set: { termsAcceptedAt: now, termsVersion: version, updatedAt: now } });
+  await (await users()).updateOne(
+    { _id: id },
+    {
+      $set: { termsAcceptedAt: now, termsVersion: version, updatedAt: now },
+      $push: { termsAcceptances: { version, acceptedAt: now, via } },
+    },
+  );
+}
+
+// ---------- Aviso de atualização dos termos ----------
+
+export interface TermsStatus {
+  /** Contas com aceite ausente ou de versão anterior. */
+  outdated: number;
+  /** Dessas, quantas já receberam o aviso da versão vigente. */
+  notified: number;
+  /** Quantas ainda podem receber o aviso (não avisadas e não bloqueadas). */
+  pending: number;
+}
+
+export async function getTermsStatus(): Promise<TermsStatus> {
+  const col = await users();
+  const [outdated, notified, pending] = await Promise.all([
+    col.countDocuments(TERMS_OUTDATED),
+    col.countDocuments({ ...TERMS_OUTDATED, "termsNotice.version": TERMS_VERSION }),
+    col.countDocuments(TERMS_NOTICE_PENDING),
+  ]);
+  return { outdated, notified, pending };
+}
+
+/** Próximas contas a avisar (as mais antigas primeiro). */
+export async function listUsersPendingTermsNotice(limit: number): Promise<UserDoc[]> {
+  return (await users()).find(TERMS_NOTICE_PENDING).sort({ createdAt: 1 }).limit(limit).toArray();
+}
+
+export async function markTermsNoticeSent(id: ObjectId, version: string): Promise<void> {
+  await (await users()).updateOne({ _id: id }, { $set: { termsNotice: { version, sentAt: new Date() } } });
+}
+
+/** Marca que o link do aviso foi aberto (só a primeira vez, e só se o aviso for da mesma versão). */
+export async function markTermsNoticeOpened(id: ObjectId, version: string): Promise<void> {
+  await (await users()).updateOne(
+    { _id: id, "termsNotice.version": version, "termsNotice.openedAt": { $exists: false } },
+    { $set: { "termsNotice.openedAt": new Date() } },
+  );
 }
 
 /**

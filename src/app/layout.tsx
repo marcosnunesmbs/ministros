@@ -89,6 +89,18 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <SiteFooter />
         {/* VLibras (gov.br): tradução do conteúdo para Libras. O script se inicializa sozinho. */}
         <Script src="https://vlibras.gov.br/app/vlibras-plugin.js" strategy="afterInteractive" />
+        {/* Umami (stats.mnunes.xyz): audiência agregada, sem cookies. Só conta no domínio de produção
+            e ignora o painel /admin. */}
+        <Script id="umami-before-send" strategy="beforeInteractive">
+          {`window.umamiBeforeSend=function(t,p){return p&&typeof p.url==="string"&&/^\\/admin(\\/|\\?|$)/.test(p.url)?false:p};`}
+        </Script>
+        <Script
+          src="https://stats.mnunes.xyz/script.js"
+          data-website-id="8bc53f67-b552-43db-9159-9553bb0c45bd"
+          data-domains="timedeministros.midcast.com.br"
+          data-before-send="umamiBeforeSend"
+          strategy="afterInteractive"
+        />
       </body>
     </html>
   );

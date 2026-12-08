@@ -208,6 +208,6 @@ export const track = {
   pick: (action: "set" | "clear") => safe(() => state().counters.picks.inc({ action })),
   suggestion: () => safe(() => state().counters.suggestions.inc()),
   passwordReset: () => safe(() => state().counters.passwordResets.inc()),
-  email: (type: "welcome" | "password_reset", ok: boolean) =>
+  email: (type: "welcome" | "password_reset" | "terms_update", ok: boolean) =>
     safe(() => state().counters.emails.inc({ type, result: ok ? "sent" : "failed" })),
 };

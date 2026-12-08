@@ -1,12 +1,17 @@
 "use client";
 
 import { useActionState } from "react";
-import { acceptTermsAction, type FormState } from "@/app/actions/account";
+import { acceptTermsAction, acceptTermsByLinkAction, type FormState } from "@/app/actions/account";
 import { TermsCheckbox } from "./TermsCheckbox";
 import { FormMessage, buttonClass } from "./ui";
 
-export function AcceptTermsForm() {
-  const [state, action, pending] = useActionState<FormState, FormData>(acceptTermsAction, {});
+/** Aceite dos termos: logado (Minha conta) ou, com `token`, pelo link do e-mail de atualização. */
+export function AcceptTermsForm({ token }: { token?: string }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    token ? acceptTermsByLinkAction.bind(null, token) : acceptTermsAction,
+    {},
+  );
+  if (state.ok) return <FormMessage message={state.message} />;
   return (
     <form action={action} className="space-y-3">
       <TermsCheckbox error={state.fieldErrors?.acceptTerms} />

@@ -9,8 +9,17 @@ import { MINISTRIES } from "@/data/ministries";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { getAppUrl } from "@/lib/url";
 import { deliverWelcomeEmail } from "@/lib/welcome";
+import { deliverTermsUpdateEmail } from "@/lib/termsNotice";
+import { TERMS_VERSION } from "@/lib/legal";
 import { RESET_TOKEN_TTL_MINUTES, createPasswordResetToken } from "@/repositories/passwordResets";
-import { deleteUserCascade, getUserById, revokeUserSessions, setUserBlocked } from "@/repositories/users";
+import {
+  deleteUserCascade,
+  getTermsStatus,
+  getUserById,
+  listUsersPendingTermsNotice,
+  revokeUserSessions,
+  setUserBlocked,
+} from "@/repositories/users";
 import { objectIdSchema, politicianInputSchema } from "@/lib/validation";
 import {
   countUsage,
@@ -184,6 +193,56 @@ export async function adminSendWelcomeEmailAction(id: string): Promise<AdminActi
   if (!sent) return { ok: false, error: "Não foi possível enviar o e-mail." };
   revalidatePath("/admin/usuarios");
   return { ok: true, message: `Boas-vindas enviado para ${user.email}.` };
+}
+
+// ---------- Aviso de atualização dos termos ----------
+
+const TERMS_BATCH = 25;
+/** O Resend aceita poucas requisições por segundo; espaça os envios do lote. */
+const TERMS_SEND_GAP_MS = 600;
+
+export type TermsBatchResult =
+  | { ok: true; sent: number; failedIds: string[]; remaining: number }
+  | { ok: false; error: string };
+
+/**
+ * Envia o aviso da versão vigente para o próximo lote de contas com aceite desatualizado que ainda
+ * não foram avisadas. O painel chama de novo enquanto `remaining` > 0 (e mostra o progresso).
+ * Quem falhar fica sem a marca e volta a ser tentado num próximo clique.
+ */
+export async function adminSendTermsUpdateBatchAction(skipIds: string[] = []): Promise<TermsBatchResult> {
+  if (!(await getAdminSession())) return { ok: false, error: "Acesso restrito a administradores." };
+  const skip = new Set(skipIds.filter((id) => objectIdSchema.safeParse(id).success).slice(0, 1000));
+  const candidates = (await listUsersPendingTermsNotice(TERMS_BATCH + skip.size)).filter(
+    (u) => !skip.has(u._id.toHexString()),
+  );
+  const batch = candidates.slice(0, TERMS_BATCH);
+  const appUrl = await getAppUrl();
+
+  let sent = 0;
+  const failedIds: string[] = [];
+  for (const [i, user] of batch.entries()) {
+    if (i > 0) await new Promise((r) => setTimeout(r, TERMS_SEND_GAP_MS));
+    if (await deliverTermsUpdateEmail(user, appUrl)) sent++;
+    else failedIds.push(user._id.toHexString());
+  }
+  revalidatePath("/admin/usuarios");
+  const { pending } = await getTermsStatus();
+  // As que falharam continuam pendentes, mas o painel as pula nesta rodada.
+  return { ok: true, sent, failedIds, remaining: Math.max(0, pending - skip.size - failedIds.length) };
+}
+
+/** Aviso individual (botão na linha do usuário). */
+export async function adminSendTermsUpdateAction(id: string): Promise<AdminActionResult> {
+  if (!(await getAdminSession())) return NOT_ADMIN;
+  if (!objectIdSchema.safeParse(id).success) return { ok: false, error: "ID inválido." };
+  const user = await getUserById(new ObjectId(id));
+  if (!user) return { ok: false, error: "Usuário não encontrado." };
+  if (user.blockedAt) return { ok: false, error: "Conta bloqueada: desbloqueie antes de enviar." };
+  if (user.termsVersion === TERMS_VERSION) return { ok: false, error: "Essa pessoa já aceitou a versão vigente." };
+  if (!(await deliverTermsUpdateEmail(user, await getAppUrl()))) return { ok: false, error: "Não foi possível enviar o e-mail." };
+  revalidatePath("/admin/usuarios");
+  return { ok: true, message: `Aviso dos novos termos enviado para ${user.email}.` };
 }
 
 export async function adminDeleteUserAction(id: string): Promise<AdminActionResult> {

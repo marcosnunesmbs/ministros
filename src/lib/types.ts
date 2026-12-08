@@ -16,6 +16,10 @@ export interface UserDoc {
   /** Quando aceitou os Termos de uso e a Política de privacidade, e qual versão (ver src/lib/legal.ts). */
   termsAcceptedAt?: Date;
   termsVersion?: string;
+  /** Todos os aceites registrados, do mais antigo ao mais recente (prova do consentimento por versão). */
+  termsAcceptances?: { version: string; acceptedAt: Date; via: "cadastro" | "conta" | "email" }[];
+  /** Último aviso por e-mail de atualização dos termos: para qual versão, quando foi enviado e se o link foi aberto. */
+  termsNotice?: { version: string; sentAt: Date; openedAt?: Date };
   /** Quando o e-mail de boas-vindas foi enviado (ausente = ainda não recebeu). */
   welcomeEmailSentAt?: Date;
   createdAt: Date;

@@ -6,7 +6,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
+import { ObjectId } from "mongodb";
 import { TERMS_VERSION } from "@/lib/legal";
+import { verifyTermsToken } from "@/lib/termsToken";
 import { getCurrentUser } from "@/lib/currentUser";
 import { sendPasswordResetEmail } from "@/lib/email";
 import { rateLimit } from "@/lib/rateLimit";
@@ -178,9 +180,27 @@ export async function acceptTermsAction(_prev: FormState, formData: FormData): P
   if (formData.get("acceptTerms") !== "on") {
     return { fieldErrors: { acceptTerms: "Marque a caixa para aceitar os Termos de uso e a Política de privacidade." } };
   }
-  await acceptTerms(user.id, TERMS_VERSION);
+  await acceptTerms(user.id, TERMS_VERSION, "conta");
   revalidatePath("/", "layout");
   return { ok: true, message: "Pronto! Aceite registrado." };
+}
+
+/**
+ * Aceite pelo link do e-mail de atualização (sem login): o token assinado identifica a conta e a
+ * versão. Só vale para a versão vigente; se os termos mudaram de novo, a pessoa vê a versão nova.
+ */
+export async function acceptTermsByLinkAction(token: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const claim = await verifyTermsToken(token);
+  if (!claim || !ObjectId.isValid(claim.userId)) return { error: "Link inválido ou expirado. Entre na sua conta para aceitar." };
+  if (claim.version !== TERMS_VERSION) return { error: "Os termos mudaram desde este e-mail. Entre na sua conta para ver a versão atual." };
+  if (formData.get("acceptTerms") !== "on") {
+    return { fieldErrors: { acceptTerms: "Marque a caixa para aceitar os Termos de uso e a Política de privacidade." } };
+  }
+  const user = await getUserById(new ObjectId(claim.userId));
+  if (!user || user.blockedAt) return { error: "Conta não encontrada." };
+  if (user.termsVersion !== TERMS_VERSION) await acceptTerms(user._id, TERMS_VERSION, "email");
+  revalidatePath("/", "layout");
+  return { ok: true, message: "Pronto! Aceite da nova versão registrado. Obrigado." };
 }
 
 const DELETE_CONFIRMATION = "EXCLUIR";

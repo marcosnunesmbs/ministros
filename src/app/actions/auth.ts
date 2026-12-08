@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { getAppUrl } from "@/lib/url";
 import { deliverWelcomeEmail } from "@/lib/welcome";
+import { track } from "@/lib/metrics";
 import { createSession, destroySession, hashPassword, verifyPassword } from "@/lib/auth";
 import { rateLimit } from "@/lib/rateLimit";
 import { TURNSTILE_FIELD, verifyTurnstile } from "@/lib/turnstile";
@@ -64,6 +65,7 @@ export async function signupAction(_prev: AuthFormState, formData: FormData): Pr
     return { fieldErrors: { email: "Este e-mail já está cadastrado." }, email: raw.email };
   }
 
+  track.signup();
   await touchLastLogin(user._id);
   await createSession({ userId: user._id.toHexString(), email: user.email });
 
@@ -99,22 +101,29 @@ export async function loginAction(_prev: AuthFormState, formData: FormData): Pro
   const okIp = rateLimit(`login:ip:${ip}`, 30, 15 * 60 * 1000);
   const okEmail = rateLimit(`login:email:${parsed.data.email}`, 10, 15 * 60 * 1000);
   if (!okIp || !okEmail) {
+    track.login("rate_limited");
     return { error: "Muitas tentativas. Aguarde alguns minutos.", email: raw.email };
   }
 
   const captcha = await verifyTurnstile(formData.get(TURNSTILE_FIELD), ip);
-  if (!captcha.ok) return { error: captcha.error, email: raw.email };
+  if (!captcha.ok) {
+    track.login("captcha");
+    return { error: captcha.error, email: raw.email };
+  }
 
   const user = await findUserByEmail(parsed.data.email);
   const valid = user ? await verifyPassword(parsed.data.password, user.passwordHash) : false;
   if (!user || !valid) {
+    track.login("invalid");
     return { error: "E-mail ou senha inválidos.", email: raw.email };
   }
   // Só revela o bloqueio para quem acertou a senha.
   if (user.blockedAt) {
+    track.login("blocked");
     return { error: "Esta conta está bloqueada. Fale com a administração do site.", email: raw.email };
   }
 
+  track.login("ok");
   await touchLastLogin(user._id);
   await createSession({ userId: user._id.toHexString(), email: user.email });
   redirect(safeNext(formData.get("next")));

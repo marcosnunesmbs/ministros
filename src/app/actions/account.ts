@@ -1,6 +1,7 @@
 "use server";
 
 import { after } from "next/server";
+import { track } from "@/lib/metrics";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -83,6 +84,7 @@ export async function forgotPasswordAction(_prev: FormState, formData: FormData)
       try {
         const user = await findUserByEmail(email);
         if (!user || user.blockedAt) return;
+        track.passwordReset();
         const { id, token } = await createPasswordResetToken(user._id);
         await sendPasswordResetEmail({
           to: user.email,

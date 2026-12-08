@@ -1,6 +1,7 @@
 import "server-only";
 import { Resend } from "resend";
 import { BRAND, MIDCAST, SITE_NAME } from "@/lib/brand";
+import { track } from "@/lib/metrics";
 
 // Envio de e-mails transacionais via Resend (https://resend.com/docs).
 
@@ -192,11 +193,13 @@ export function renderPasswordResetEmail(opts: PasswordResetEmailData): Rendered
 export async function sendPasswordResetEmail(
   opts: PasswordResetEmailData & { to: string; resetId: string },
 ): Promise<boolean> {
-  return send({
+  const ok = await send({
     ...renderPasswordResetEmail(opts),
     to: opts.to,
     idempotencyKey: `password-reset/${opts.resetId}`,
   });
+  track.email("password_reset", ok);
+  return ok;
 }
 
 export interface WelcomeEmailData {
@@ -256,10 +259,12 @@ export function renderWelcomeEmail(opts: WelcomeEmailData): RenderedEmail {
 }
 
 export async function sendWelcomeEmail(opts: WelcomeEmailData & { to: string; userId: string }): Promise<boolean> {
-  return send({
+  const ok = await send({
     ...renderWelcomeEmail(opts),
     to: opts.to,
     // Uma por conta: o Resend ignora reenvios com a mesma chave (por 24h).
     idempotencyKey: `welcome/${opts.userId}`,
   });
+  track.email("welcome", ok);
+  return ok;
 }

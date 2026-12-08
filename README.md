@@ -22,6 +22,7 @@ npm run dev                          # http://localhost:3000
 | `MONGODB_DB`  | Nome do banco (padrão `timeministros`) |
 | `AUTH_SECRET` | Segredo de 32+ caracteres para assinar a sessão |
 | `ADMIN_EMAILS` | E-mails (separados por vírgula) com acesso ao painel `/admin`. A pessoa precisa criar a conta normalmente com esse e-mail |
+| `METRICS_TOKEN` | Token para o Prometheus/Alloy ler `/api/metrics` (cabeçalho `Authorization: Bearer <token>`). Opcional: sem ele o endpoint não existe |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Captcha da Cloudflare no login, cadastro e "esqueci minha senha". Sem chaves: desligado em dev, bloqueia em produção |
 | `APP_URL` | Endereço público do app: link do e-mail de redefinição de senha e URLs absolutas de SEO (canonical, Open Graph, sitemap). **Obrigatório em produção**; em dev, se vazio, usa o endereço acessado |
 | `RESEND_API_KEY` | Chave do [Resend](https://resend.com/api-keys) para enviar o e-mail de redefinição. Sem ela, em dev o link aparece no terminal |

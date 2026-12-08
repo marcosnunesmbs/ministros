@@ -1,6 +1,7 @@
 "use server";
 
 import { ObjectId } from "mongodb";
+import { track } from "@/lib/metrics";
 import { revalidatePath } from "next/cache";
 import { getCurrentUser } from "@/lib/currentUser";
 import { rateLimit } from "@/lib/rateLimit";
@@ -51,7 +52,10 @@ export async function savePickAction(
   }
 
   const result = await setPick(userId, ministrySlug, polId);
-  if (result.ok) revalidatePath("/ranking");
+  if (result.ok) {
+    track.pick(polId ? "set" : "clear");
+    revalidatePath("/ranking");
+  }
   return result;
 }
 
@@ -73,6 +77,8 @@ export async function suggestPoliticianAction(
   const { politician: pol } = await createOrGetPolitician(parsed.data, userId, "user");
   const result = await setPick(userId, ministrySlug, pol._id);
   if (!result.ok) return result;
+  track.pick("set");
+  track.suggestion();
   revalidatePath("/ranking");
   return { ok: true, data: toPoliticianDTO(pol) };
 }
@@ -160,6 +166,8 @@ export async function addParliamentarianAction(
   );
   const result = await setPick(userId, ministrySlug, pol._id);
   if (!result.ok) return result;
+  track.pick("set");
+  track.suggestion();
   revalidatePath("/ranking");
   return { ok: true, data: toPoliticianDTO(pol) };
 }

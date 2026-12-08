@@ -9,7 +9,7 @@ const DAY = 24 * 3600 * 1000;
 
 export interface DashboardStats {
   users: { total: number; new7d: number; new30d: number; active7d: number; blocked: number; withName: number };
-  teams: { started: number; complete: number; avgPicks: number; totalPicks: number };
+  teams: { started: number; halfway: number; complete: number; avgPicks: number; totalPicks: number };
   /** Quantos times caem em cada faixa de ministérios escalados. */
   completion: { label: string; count: number }[];
   /** Cadastros por dia (últimos 30 dias, fuso de Brasília), com zeros preenchidos. */
@@ -117,6 +117,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     users: { total, new7d, new30d, active7d, blocked, withName },
     teams: {
       started: sizes.length,
+      halfway: sizes.filter((n) => n >= Math.ceil(full / 2)).length,
       complete: sizes.filter((n) => n >= full).length,
       avgPicks: sizes.length ? totalPicks / sizes.length : 0,
       totalPicks,

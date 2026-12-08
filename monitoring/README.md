@@ -1,8 +1,8 @@
 # Monitoramento — Time de Ministros
 
-Usa a stack de observabilidade do **Jedi Study** (Coolify › projeto *Jedi Study*: Prometheus, Loki,
-Alloy e Grafana em `https://grafana.jedistudy.com.br`). A configuração dessa stack vive no repositório
-`jedi-study`, pasta `monitoring/`.
+Usa a stack central de observabilidade da VPS (Coolify › projeto **Monitoring**: Prometheus, Loki,
+Alloy e Grafana em `https://grafana.mnunes.xyz`). A configuração dessa stack vive no repositório
+`jedi-study`, pasta `monitoring/` (lá também está o passo a passo para adicionar outra aplicação).
 
 Dashboard: **Grafana › Time de Ministros › Time de Ministros** (`uid: tdm-overview`).
 
@@ -34,17 +34,20 @@ O JSON é gerado por código. Edite `grafana/dashboard.mjs` e publique:
 
 ```bash
 node monitoring/grafana/dashboard.mjs   # só gera grafana/time-de-ministros.json
-GF_URL=https://grafana.jedistudy.com.br GF_USER=<admin> GF_PASS=<senha> \
+GF_URL=https://grafana.mnunes.xyz GF_USER=<admin> GF_PASS=<senha> \
   node monitoring/grafana/dashboard.mjs --publish
 ```
 
 As credenciais de admin do Grafana são as variáveis `SERVICE_USER_GRAFANA`/`SERVICE_PASSWORD_GRAFANA`
-do serviço *Jedi Grafana* no Coolify.
+do serviço *Grafana* (projeto *Monitoring*) no Coolify.
 
 ## Se o container ou o domínio mudar
 
 - O nome do container é `<uuid do app>-<timestamp>`; o dashboard filtra pelo prefixo
   `hg8dmdq4ukdhjnrhxzj60dbm` (uuid do app *ministros* no Coolify). Se o app for recriado, troque o uuid
   em `grafana/dashboard.mjs` e publique de novo.
-- Novo domínio: atualize o alvo do job `time-de-ministros` e do `blackbox-http` no `prometheus.yml` do
-  Jedi Prometheus, e a constante `SITE` em `grafana/dashboard.mjs`.
+- Novo domínio: atualize o alvo do job `time-de-ministros` e do `blackbox-http` na config do
+  Prometheus (projeto *Monitoring*, arquivo `prometheus-v2.yml`), e a constante `SITE` em
+  `grafana/dashboard.mjs`.
+- Os logs entram porque o projeto do app no Coolify é *Midcast Politica* (slug `midcast-politica`,
+  listado na regra do Alloy). Se o app mudar de projeto, inclua o novo slug lá.

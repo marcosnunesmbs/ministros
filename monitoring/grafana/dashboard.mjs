@@ -1,7 +1,7 @@
-// Gera (e opcionalmente publica) o dashboard "Time de Ministros" no Grafana do Jedi Study.
+// Gera (e opcionalmente publica) o dashboard "Time de Ministros" no Grafana central (Coolify › projeto Monitoring).
 //
 //   node monitoring/grafana/dashboard.mjs                 # só grava time-de-ministros.json
-//   GF_URL=https://grafana.jedistudy.com.br GF_USER=... GF_PASS=... node monitoring/grafana/dashboard.mjs --publish
+//   GF_URL=https://grafana.mnunes.xyz GF_USER=... GF_PASS=... node monitoring/grafana/dashboard.mjs --publish
 //
 // Fontes: Prometheus (job "time-de-ministros" = /api/metrics do app; cAdvisor; Traefik; Blackbox)
 // e Loki (logs do container). Ver monitoring/README.md.
